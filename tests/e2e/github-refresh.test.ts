@@ -13,8 +13,10 @@ import {
   githubUrl,
   interceptTransport,
   missingCredentials,
+  recordMissingCredentials,
   useGitHubFixture,
 } from "../helpers/github-auth.ts";
+import { pathTap } from "./invalid-tap-manifests/references/helpers.ts";
 import { tapWithUrl } from "./verbose/helpers.ts";
 
 useGitHubFixture();
@@ -50,7 +52,7 @@ function refreshIn(home: string, args: string[]) {
 }
 
 test.each(["tap update", "update", "update --dry-run", "outdated"])(
-  "C-INST-27 %s gives recovery instructions for both aliases",
+  "C-INST-31 %s gives recovery instructions for both aliases",
   (args) => {
     const { out, commands } = refresh(...args.split(" "));
     expect(commands).toEqual(["fetch"]);
@@ -60,7 +62,7 @@ test.each(["tap update", "update", "update --dry-run", "outdated"])(
   },
 );
 
-test("C-CLI-06 C-INST-27 quiet tap update reports both failed taps on stderr", () => {
+test("C-CLI-06 C-INST-31 quiet tap update reports both failed taps on stderr", () => {
   const quiet = refresh("tap", "update", "--quiet");
   expect(quiet.code).toBe(1);
   expect(quiet.out).toBe("");
@@ -69,7 +71,7 @@ test("C-CLI-06 C-INST-27 quiet tap update reports both failed taps on stderr", (
   expect(quiet.err.match(/gh auth setup-git/g)).toHaveLength(2);
 });
 
-test("C-INST-27 preserves the hint on quiet named-tap errors and JSON rows", () => {
+test("C-INST-31 preserves the hint on quiet named-tap errors and JSON rows", () => {
   const quiet = refresh("update", "--quiet", "creds");
   expect(quiet.code).toBe(1);
   expect(quiet.err).toContain("gh auth setup-git");
@@ -82,7 +84,7 @@ test("C-INST-27 preserves the hint on quiet named-tap errors and JSON rows", () 
   expect(rows[1].error).toEqual(rows[0].error);
 });
 
-test("C-INST-27 search gives recovery instructions for uncloned taps", () => {
+test("C-INST-31 search gives recovery instructions for uncloned taps", () => {
   const home = makeCrewHome();
   tapWithUrl(home, githubUrl);
   interceptTransport(() => ({
@@ -97,14 +99,10 @@ test("C-INST-27 search gives recovery instructions for uncloned taps", () => {
   expect(capture.stderr()).not.toContain("back online");
 });
 
-test("C-INST-27 search shares one missing clone retry, with a warning for each tap", () => {
+test("C-INST-32 search shares one missing clone retry, with a warning for each tap", () => {
   const home = makeCrewHome();
   configureAliases(home);
-  const commands: string[] = [];
-  interceptTransport((args) => {
-    commands.push(args[0]!);
-    return { exitCode: 128, stdout: "", stderr: missingCredentials };
-  });
+  const commands = recordMissingCredentials();
   const capture = captureStreams();
   expect(runCli(["search", "--json"], { home, streams: capture.streams })).toBe(0);
   expect(commands).toEqual(["clone", "-c"]);
@@ -137,11 +135,7 @@ test("C-TAP-29 search still reads an alias whose legacy clone becomes available"
   const legacy = legacyTapPath("alias", home);
   makeSkill(legacy, "another", skillFrontmatter({ name: "local-skill" }));
   makeGitRepo(legacy);
-  const commands: string[] = [];
-  interceptTransport((args) => {
-    commands.push(args[0]!);
-    return { exitCode: 128, stdout: "", stderr: missingCredentials };
-  });
+  const commands = recordMissingCredentials();
   const capture = captureStreams();
   expect(runCli(["search", "--json"], { home, streams: capture.streams })).toBe(0);
   expect(commands).toEqual(["clone", "-c"]);
@@ -154,7 +148,7 @@ test("C-TAP-29 search still reads an alias whose legacy clone becomes available"
 test.each([
   [missingCredentials, "Git has no HTTPS credentials", "gh auth setup-git"],
   ["fatal: Could not resolve host: github.com", "does not match", "@creds/demo"],
-] as const)("C-INST-27 a named tap miss retains guidance for %s", (stderr, message, remedy) => {
+] as const)("C-INST-32 a named tap miss retains guidance for %s", (stderr, message, remedy) => {
   const home = makeCrewHome();
   tapWithUrl(home, githubUrl);
   interceptTransport(() => ({ exitCode: 128, stdout: "", stderr }));
@@ -166,7 +160,7 @@ test.each([
   expect(capture.stderr()).toContain(remedy);
 });
 
-test("C-INST-27 an unreadable named tap still permits a matching namespace", () => {
+test("C-INST-32 an unreadable named tap still permits a matching namespace", () => {
   const home = makeCrewHome();
   tapWithUrl(home, githubUrl);
   const config = readConfig(home);
@@ -175,10 +169,7 @@ test("C-INST-27 an unreadable named tap still permits a matching namespace", () 
   writeConfig(
     {
       ...config,
-      taps: [
-        ...config.taps,
-        { name: "local", kind: "path", registered: true, path, url: "", subpath: "" },
-      ],
+      taps: [...config.taps, pathTap(path)],
     },
     home,
   );
@@ -187,4 +178,19 @@ test("C-INST-27 an unreadable named tap still permits a matching namespace", () 
   const code = runCli(["install", "creds/demo", "--dry-run"], { home, streams: capture.streams });
   expect(code).toBe(0);
   expect(capture.stdout()).toContain("demo");
+});
+
+test("C-REF-28 quiet refresh hides a fragment after an apostrophe", () => {
+  const home = makeCrewHome();
+  const url = "https://github.com/acme/it's#access_token=fixture-secret";
+  tapWithUrl(home, url);
+  interceptTransport(() => ({
+    exitCode: 128,
+    stdout: "",
+    stderr: `fatal: cannot access '${url}'`,
+  }));
+  const capture = captureStreams();
+  expect(runCli(["tap", "update", "--quiet"], { home, streams: capture.streams })).toBe(1);
+  expect(capture.stderr()).toContain("source_unreachable");
+  expect(capture.stderr()).not.toContain("fixture-secret");
 });

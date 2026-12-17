@@ -3,7 +3,7 @@ import { isManifestOwned } from "../../manifest/index.ts";
 import {
   acquireGitRevision,
   type GitRevision,
-  type PreparedSources,
+  type GitRevisionResolver,
   revisionKey,
 } from "../../sources/acquire/revision.ts";
 
@@ -15,7 +15,7 @@ type Outcome =
   | { readonly kind: "ready"; readonly revision: GitRevision }
   | { readonly kind: "failed"; readonly error: unknown };
 
-export function prepareUpdateSources(input: LockedPlanInput): PreparedSources {
+export function prepareUpdateSources(input: LockedPlanInput): GitRevisionResolver {
   const outcomes = new Map<string, Outcome>();
   for (const entry of updateTargetEntries(input)) {
     if (entry.scope === "project" && !hasUsableProjectRoot(entry)) continue;

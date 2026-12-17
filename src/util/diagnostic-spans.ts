@@ -30,6 +30,26 @@ function firstUndisplayableQueryValueStart(
   return undefined;
 }
 
+/**
+ * A Git diagnostic can quote a URL containing an apostrophe or a query.
+ * Check the entire token for a fragment before parsing punctuation. A
+ * rejected shorthand can also appear verbatim, before URL expansion.
+ */
+function firstUrlFragment(text: string): number {
+  if (!text.includes("#")) return Number.POSITIVE_INFINITY;
+  for (const token of text.matchAll(/\S+/g)) {
+    const at = token[0].indexOf("#");
+    if (at < 1) continue;
+    const prefix = token[0].slice(0, at);
+    if (
+      prefix.includes("://") ||
+      /(?:^|[`'"(<])(?:@|gh:|gl:|bb:|(?:[a-z0-9-]+\.)+[a-z0-9-]+(?::\d+)?\/)/i.test(prefix)
+    )
+      return token.index + at;
+  }
+  return Number.POSITIVE_INFINITY;
+}
+
 function schemeSpans(text: string): SchemeSpan[] {
   const spans: SchemeSpan[] = [];
   let start = -1;
@@ -63,7 +83,7 @@ export function redactDiagnostic(
   const queryStart =
     firstUndisplayableQueryValueStart(text, displayableParams) ?? Number.POSITIVE_INFINITY;
   const httpStart = firstMalformedHttpStart(text) ?? Number.POSITIVE_INFINITY;
-  const redactionStart = Math.min(queryStart, httpStart);
+  const redactionStart = Math.min(queryStart, httpStart, firstUrlFragment(text));
   const visible = text.slice(0, redactionStart);
   // Original authority context prevents clipping from turning hidden userinfo into a host (§13).
   const spans = schemeSpans(text);

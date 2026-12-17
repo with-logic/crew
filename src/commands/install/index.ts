@@ -12,7 +12,7 @@ import { readConfig } from "../../config/load.ts";
 import { CrewError } from "../../core/errors.ts";
 import { runInstall } from "../../install/flow.ts";
 import { UNUSABLE_PROJECT_ROOT_WARNING } from "../../install/metadata-warning.ts";
-import { GitDiscoveryWarnings } from "../../sources/discovery.ts";
+import { GitDiscoveryState } from "../../sources/discovery.ts";
 import { safePath } from "../../util/redact.ts";
 import type { CommandContext, CommandOutput } from "../types.ts";
 import { resolveCollisions } from "./collisions.ts";
@@ -73,7 +73,7 @@ export function runOneInstall(ctx: CommandContext, expectedManifestFile?: string
   const kindHint = readKindHint(ctx);
   rejectRecursiveTapRefs(ctx);
   const config = readConfig(ctx.home);
-  const discovery = new GitDiscoveryWarnings();
+  const discovery = new GitDiscoveryState();
   // §9.3: an invalid lockfile is an error before anything else is decided.
   const lock = manifest ? readLock(manifest) : null;
   // §9.3: `--latest` looks each unpinned line up on its remote, but only

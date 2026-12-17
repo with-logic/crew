@@ -22,7 +22,9 @@ export function flagFor(k: "tap" | "namespace" | "skill"): string {
  *
  * `ref` carries the user's `@tail` through to the suggestion: dropping
  * it would advise a command that installs a different revision than the
- * one they asked for.
+ * one they asked for. If authentication failed for the named tap and no
+ * namespace matched, report that failure and its remedy instead of
+ * suggesting a different repository.
  */
 export function twoSegmentMissError(
   first: string,

@@ -22,10 +22,10 @@
 
 import { CrewError } from "../../core/errors.ts";
 import type { Config, TapSource } from "../../core/types.ts";
-import type { GitDiscoveryWarnings } from "../../sources/discovery.ts";
+import type { GitDiscoveryState } from "../../sources/discovery.ts";
 import type { NameCandidate } from "../attribute-bare-name.ts";
 import { scanNameCandidates } from "../attribute-bare-name.ts";
-import { withRejectedManifests } from "./diagnostics.ts";
+import { withRejectedManifests, withTapAuthFailures } from "./diagnostics.ts";
 import { ambiguityError, flagFor } from "./errors.ts";
 import { resolveThreeSegment, resolveTwoSegment } from "./qualified.ts";
 import type { KindHint, NonTapNameCandidate, TapRoots } from "./types.ts";
@@ -42,7 +42,7 @@ export function resolveTapRef(
   home: string,
   kindHint: "non-tap",
   roots?: TapRoots,
-  discovery?: GitDiscoveryWarnings,
+  discovery?: GitDiscoveryState,
 ): NonTapNameCandidate;
 export function resolveTapRef(
   source: TapSource,
@@ -50,7 +50,7 @@ export function resolveTapRef(
   home: string,
   kindHint?: KindHint,
   roots?: TapRoots,
-  discovery?: GitDiscoveryWarnings,
+  discovery?: GitDiscoveryState,
 ): NameCandidate;
 export function resolveTapRef(
   source: TapSource,
@@ -58,7 +58,7 @@ export function resolveTapRef(
   home: string,
   kindHint: KindHint = null,
   roots: TapRoots = {},
-  discovery?: GitDiscoveryWarnings,
+  discovery?: GitDiscoveryState,
 ): NameCandidate {
   // 3-segment: <tap>/<namespace>/<skill> — always unambiguous.
   if (source.tap !== null && source.namespace !== null) {
@@ -71,18 +71,23 @@ export function resolveTapRef(
   }
 
   // Bare name.
-  return resolveBare(source.name, config, home, kindHint, roots, discovery);
+  return resolveBare(source, config, home, kindHint, roots, discovery);
 }
 
 function resolveBare(
-  name: string,
+  source: TapSource,
   config: Config,
   home: string,
   kindHint: KindHint,
   roots: TapRoots,
-  discovery?: GitDiscoveryWarnings,
+  discovery?: GitDiscoveryState,
 ): NameCandidate {
-  const { candidates: all, rejected } = scanNameCandidates(name, config, home, roots, discovery);
+  const { name, ref } = source;
+  const {
+    candidates: all,
+    rejected,
+    tapAuthFailures,
+  } = scanNameCandidates(name, config, home, roots, discovery);
   const scopedRejections =
     kindHint === "tap"
       ? []
@@ -90,17 +95,26 @@ function resolveBare(
         ? rejected.filter((skill) => skill.namespace === name)
         : rejected;
 
+  // Tap names come from config, so inaccessible contents cannot explain a --tap miss.
+  function miss(error: CrewError): CrewError {
+    const label = ref === null ? name : `${name}@${ref}`;
+    const reason =
+      kindHint === "tap"
+        ? error
+        : withTapAuthFailures(error, label, roots.unavailable ?? tapAuthFailures);
+    return withRejectedManifests(reason, scopedRejections);
+  }
+
   if (kindHint === "non-tap") {
     const filtered = all.filter((c): c is NonTapNameCandidate => c.kind !== "tap");
     if (filtered.length === 0) {
       const tapNames = config.taps.map((t) => t.name).join(", ");
-      throw withRejectedManifests(
+      throw miss(
         new CrewError(
           "invalid_ref",
           `\`${name}\` isn't a skill or namespace in any configured tap (searched: ${tapNames || "<none>"})`,
           { name },
         ),
-        scopedRejections,
       );
     }
     if (filtered.length === 1) return filtered[0]!;
@@ -110,13 +124,12 @@ function resolveBare(
   if (kindHint !== null) {
     const filtered = all.filter((c) => c.kind === kindHint);
     if (filtered.length === 0) {
-      throw withRejectedManifests(
+      throw miss(
         new CrewError(
           "invalid_ref",
           `\`${name}\` is not a ${kindHint}; rerun without \`--${flagFor(kindHint)}\` or pick a different value`,
           { name, kind: kindHint },
         ),
-        scopedRejections,
       );
     }
     if (filtered.length === 1) return filtered[0]!;
@@ -125,14 +138,13 @@ function resolveBare(
 
   if (all.length === 0) {
     const tapNames = config.taps.map((t) => t.name).join(", ");
-    throw withRejectedManifests(
+    throw miss(
       new CrewError(
         "invalid_ref",
         `\`${name}\` was not found in any configured tap.`,
         { name },
         `Searched: ${tapNames || "<none>"}.`,
       ),
-      scopedRejections,
     );
   }
   if (all.length === 1) return all[0]!;

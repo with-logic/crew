@@ -1,7 +1,7 @@
 /** GitHub HTTPS credentials and recovery through the CLI (§13, §17.1, C-INST-27). */
 
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runCli } from "../../../src/cli/main.ts";
 import { captureStreams, makeCrewHome } from "../../helpers/env.ts";
@@ -14,7 +14,7 @@ import {
   useGitHubFixture,
 } from "../../helpers/github-auth.ts";
 
-useGitHubFixture();
+const bin = useGitHubFixture();
 
 function install(...flags: string[]) {
   return installSource("@acme/skills", ...flags);
@@ -31,6 +31,9 @@ function installSource(ref: string, ...flags: string[]) {
 }
 
 test("C-INST-27 missing credentials retry the same clone once and keep the HTTPS source", () => {
+  const globalConfig = join(bin(), "gitconfig");
+  const sentinel = "[user]\n  name = Fixture\n";
+  writeFileSync(globalConfig, sentinel);
   const local = makeSkillsRepo(["demo"]);
   const commands: (readonly string[])[] = [];
   const real = interceptTransport((args, options) => {
@@ -62,10 +65,11 @@ test("C-INST-27 missing credentials retry the same clone once and keep the HTTPS
   const config = readFileSync(join(home, "config.yaml"), "utf8");
   expect(config).toContain(url);
   expect(config).not.toContain("git-credential");
+  expect(readFileSync(globalConfig, "utf8")).toBe(sentinel);
   expect(err).toContain("Retrying with GitHub CLI");
 });
 
-test("C-INST-27 no gh gives an actionable human error without retrying", () => {
+test("C-INST-29 no gh gives an actionable human error without retrying", () => {
   process.env["PATH"] = makeTempDir();
   let attempts = 0;
   interceptTransport(() => {
@@ -82,7 +86,7 @@ test("C-INST-27 no gh gives an actionable human error without retrying", () => {
   expect(err).toContain("git@github.com:acme/skills.git");
 });
 
-test("C-INST-27 a failed retry retains the JSON contract and hides the prompt username", () => {
+test("C-INST-29 a failed retry retains the JSON contract and hides the prompt username", () => {
   let attempts = 0;
   interceptTransport(() => {
     attempts++;
@@ -104,7 +108,7 @@ test("C-INST-27 a failed retry retains the JSON contract and hides the prompt us
   });
 });
 
-test("C-INST-27 a network failure on retry is reported as such", () => {
+test("C-INST-29 a network failure on retry is reported as such", () => {
   let attempts = 0;
   interceptTransport(() => ({
     exitCode: 128,
@@ -118,13 +122,13 @@ test("C-INST-27 a network failure on retry is reported as such", () => {
   expect(err).not.toContain("gh auth");
 });
 
-test("C-INST-27 password-only URL credentials survive parsing without fallback or disclosure", () => {
+test("C-INST-28 password-only URL credentials survive parsing without fallback or disclosure", () => {
   const source = "https://:PRIVATE_FIXTURE@github.com/acme/skills.git";
   let attempts = 0;
   interceptTransport((args, options) => {
     attempts++;
     expect(args).toContain(source);
-    expect(options.env).toBeUndefined();
+    expect(options.env).toEqual({ LC_ALL: "C" });
     return { exitCode: 128, stdout: "", stderr: missing };
   });
   const { code, out, err } = installSource(source, "--verbose", "--json");
@@ -135,8 +139,9 @@ test("C-INST-27 password-only URL credentials survive parsing without fallback o
 
 test.each([
   [url, "acme/skills"],
+  ["https://:fixture-secret@github.com/acme/skills.git", "acme/skills"],
   [`${url}/extra`, "OWNER/REPO"],
-])("C-INST-27 rejected credentials get guidance with a safe SSH example for %s", (source, slug) => {
+])("C-INST-29 rejected credentials get guidance with a safe SSH example for %s", (source, slug) => {
   let attempts = 0;
   interceptTransport(() => {
     attempts++;
@@ -146,7 +151,38 @@ test.each([
   expect(attempts).toBe(1);
   expect(code).toBe(5);
   expect(err).toContain("source_unreachable");
+  expect(err).not.toContain("fixture-secret");
+  if (source.includes("@")) expect(err).toContain("URL or Git rewrite");
   expect(err).toContain("GitHub rejected the HTTPS credentials");
   expect(err).toContain("gh auth setup-git --hostname github.com");
   expect(err).toContain(`git@github.com:${slug}.git`);
 });
+
+test.each(["clone", "ls-remote"])(
+  "C-REF-28 %s errors hide shorthand URL fragments",
+  (operation) => {
+    const home = makeCrewHome();
+    const cwd = makeTempDir();
+    const source = "gh:acme/skills@main#access_token=fixture-secret";
+    const args = ["install", "--json", "--verbose"];
+    if (operation === "ls-remote") {
+      writeFileSync(join(cwd, ".crewrc"), `${source}\n`);
+      args.push("--latest");
+    } else args.push(source);
+    interceptTransport((command) => {
+      expect(command).toContain(operation);
+      expect(command.join(" ")).not.toContain("fixture-secret");
+      return {
+        exitCode: 128,
+        stdout: "",
+        stderr:
+          "fatal: cannot access 'https://github.com/acme/skills?ref=main#access_token=fixture-secret.git'",
+      };
+    });
+    const capture = captureStreams();
+    const code = runCli(args, { home, cwd, streams: capture.streams });
+    expect(code).toBe(5);
+    expect(JSON.parse(capture.stdout()).error.name).toBe("source_unreachable");
+    expect(capture.stdout() + capture.stderr()).not.toContain("fixture-secret");
+  },
+);

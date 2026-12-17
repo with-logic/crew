@@ -9,6 +9,7 @@
 import type { CommandContext } from "../commands/types.ts";
 import { CrewError } from "../core/errors.ts";
 import { crewHome } from "../core/paths.ts";
+import { withGitHubRoutes } from "../git/repo/operation.ts";
 import { maybeEmitUpdateNotice } from "../self-update/notice.ts";
 import { withGistDiscovery } from "../sources/gist.ts";
 import { setProgressSink } from "../util/progress.ts";
@@ -115,7 +116,7 @@ function runCliWithHome(
 
   let exitCode: number;
   try {
-    const output = withGistDiscovery(() => dispatch(parsed.command, ctx));
+    const output = withGitHubRoutes(() => withGistDiscovery(() => dispatch(parsed.command, ctx)));
     writeSuccess(output, parsed.flags.json, parsed.flags.quiet, streams);
     exitCode = output.exitCode;
   } catch (err) {

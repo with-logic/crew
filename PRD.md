@@ -1008,13 +1008,16 @@ Rules:
   `/-/` segment (self-hosted GitLab included); GitHub and Bitbucket
   shapes are recognised on `github.com` and `bitbucket.org` only.
 - A `?query`, `#fragment`, or trailing `/` is dropped from every
-  `http(s)` URL, and a leading `www.` is dropped from the host. This
+  `http(s)` URL, and a leading `www.` is dropped from the host. The
+  same query and fragment rules apply to `gh:`, `gl:`, `bb:` and
+  `@owner/repo` shorthands. This
   happens **before** any `@<ref>` / `//<subpath>` tail is parsed, so
   text inside a query or fragment is never read as grammar.
 - Userinfo (`https://<user>[:<token>]@host/...`) is preserved: an
   authenticated HTTPS URL must still clone. Credentials MUST NOT
   appear in any human message or `--json` payload; implementations
-  redact them wherever a reference is echoed back (§13).
+  redact them wherever a reference is echoed back (§13), including
+  fragments in shorthand URLs echoed by git.
 - A GitHub or GitLab `blob` link must end in `SKILL.md`; the skill
   directory is the reference. A `blob` link to any other file is
   `invalid_ref` — a reference must be a directory that contains
@@ -1439,12 +1442,17 @@ lines is valid and declares no skills.
   path that does not exist cannot be checked this way and is left for the
   install flow to report as a missing source.
 - A line that is not a valid reference under §8.4.
+- A repository shorthand containing both `//` and a query or fragment
+  delimiter (`?` or `#`). Earlier versions could read a different subpath.
+  Reject the line before installing, even with a full commit pin. Explain
+  how to keep the intended subpath using the pinned or locked commit.
 - A line identical, after trimming, to an earlier reference line.
 
 An invalid manifest fails with `manifest_invalid` (§13). The message MUST name
 the manifest file and the 1-based line number, and the `--json` `details`
 object MUST carry `file` (the manifest's absolute path), `line`, and `ref`
-(the line as written, trimmed). A manifest is valid or invalid as a whole: an
+(the line as written, trimmed, with credentials masked and shorthand
+queries and fragments omitted per §8.2). A manifest is valid or invalid as a whole: an
 implementation MUST NOT act on the valid lines of an invalid manifest.
 
 **Locating the manifest.** The manifest that governs a directory is found by
@@ -1539,7 +1547,9 @@ as if the line had been typed by hand.
   references added, or saying they were already listed. The `--json` result
   is that of the bare install plus `saved`: the array of references added,
   empty when all were already listed. Both formats mask credentials in
-  the references (§8.2). The manifest keeps the references as written.
+  the references (§8.2). For additions and removals, omit URL fragments
+  from displayed git references, including host shorthands. The manifest
+  keeps the references as written.
 
 **Removing from the manifest (`crew uninstall --save`).**
 `crew uninstall --save <ref>...` (and its alias `crew remove --save`) is the
@@ -3344,13 +3354,21 @@ The following are deliberately **not** specified. Implementations may choose fre
   for the same repository. Display them with the failure in human tap
   update, update and outdated diagnostics. With `crew tap update --quiet`,
   report each failed tap on stderr with its code, message and any remedy.
-  Explicit URL credentials, SSH and other hosts keep their existing git behavior. Search warnings
+  Explicit URL credentials, SSH and other hosts keep their existing git behavior.
+  For rejected explicit credentials, explain that the URL or rewrite
+  must be corrected before the GitHub CLI login can be used.
+  Search warnings
   for uncloned taps include the authentication diagnosis and remedy.
   During one search or bare-name install, scans of the same missing clone
-  share its authentication failure. Search still warns for each affected tap.
+  share its authentication failure. If a clone exists, first check for
+  the requested revision locally and share a failed authentication for
+  that clone and revision during discovery. Search still warns for each affected tap.
   When authentication prevents reading a
   named tap in `<tap>/<skill>`, still try the namespace match (§8.3).
   On a final miss, keep `invalid_ref` and explain how to restore access.
+  The same applies to a bare-name miss when a configured tap could
+  not be searched because authentication failed. Requested revisions follow
+  the same rule, while a missing revision keeps its original error.
 - `launchctl` on macOS (present on all supported macOS hosts).
 - `systemctl` with user-service support on Linux, only for `crew autoupdate`.
 
@@ -3507,7 +3525,12 @@ Implementations and test suites refer to criteria by ID.
 | C-INST-24 | §5.2, §9 | Human `crew install` output escapes C0, DEL, and C1 control characters as `\xNN` in every echoed filesystem path — the project directory shown for a project-scope install and each per-agent install path, for both fresh and already-installed skills — so a crafted directory name cannot forge or reposition terminal output. `--json` values are unchanged. |
 | C-INST-25 | §5.2, §9 step 11 | `crew install --quiet` that exits non-zero reports on stderr each skill that failed validation (its path, error code, and message) and each agent a skill could not be installed into (skill, agent, error code, and message), and prints no human output on stdout (`--quiet --json` still prints its JSON). A quiet install in which nothing failed adds no such line, and without `--quiet` stderr carries none. |
 | C-INST-26 | §17.1, §13 | A `git` command that talks to a remote (clone, fetch, or asking a remote about a ref) and is still running at the deadline (600 seconds, or `CREW_GIT_TIMEOUT_SECONDS` seconds when that is a positive number) is stopped. `crew install` of a git source whose clone stalls past the deadline fails with `source_unreachable`, exit 5, with a message saying git did not finish within the limit, and installs nothing. |
-| C-INST-27 | §17.1, §13 | A GitHub HTTPS clone, fetch or remote lookup first uses git without terminal credential prompts. Only missing credentials with `gh` available trigger one retry with only the GitHub CLI helper. Source identity stays fixed. Lines naming the same repo and ref share the lookup and any retry under `--latest`. Missing and rejected credentials have distinct diagnostics with GitHub CLI and SSH guidance, including tap refresh failures and search warnings. Explicit credentials, SSH, other hosts and unrelated failures get no fallback. |
+| C-INST-27 | §17.1 | An eligible GitHub HTTPS clone, fetch or remote lookup first uses git without terminal credential prompts. Only missing credentials with `gh` available trigger one retry using only the GitHub CLI helper, without changing Git settings or source identity. |
+| C-INST-28 | §17.1 | Determine the HTTPS destination after git URL rewrites. Explicit credentials, SSH, other hosts, nondefault GitHub ports and unrelated failures get no fallback. |
+| C-INST-29 | §17.1, §13 | Missing and rejected GitHub HTTPS credentials have distinct diagnostics with GitHub CLI and SSH guidance, including rejected explicit credentials. Keep the final failure and redact secrets. |
+| C-INST-30 | §9.2, §17.1 | Under `--latest`, lines naming the same repository and ref share the lookup and any retry within one command. |
+| C-INST-31 | §16.3, §16.6, §17.1 | Tap refresh failures and search warnings retain authentication guidance for each affected tap. |
+| C-INST-32 | §8.3, §17.1 | Scans during a single search or bare-name install share authentication failures for a missing clone or a fetch of the same missing revision. An inaccessible tap does not hide a healthy match, and a final miss reports the access problem. |
 
 #### C-NS: Namespaces (§8.3, §9 step 5)
 

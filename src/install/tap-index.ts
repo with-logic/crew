@@ -13,7 +13,7 @@ import type { SkillFrontmatter, TapConfig } from "../core/types.ts";
 import { ensureClone } from "../git/repo/index.ts";
 import { hasSkillMd, loadSkillName } from "../skill/load.ts";
 import { tapRootDir } from "../sources/acquire/index.ts";
-import type { GitDiscoveryWarnings } from "../sources/discovery.ts";
+import type { GitDiscoveryState } from "../sources/discovery.ts";
 import type { SkippedSkill } from "../sources/expand.ts";
 import { gistCandidates, isGistTap } from "../sources/gist.ts";
 import { migrateTapClone } from "../sources/migrate-clones.ts";
@@ -55,11 +55,11 @@ export interface TapIndex {
 }
 
 /** Resolve a tap's on-disk root, materializing a git clone if needed. */
-export function tapRoot(tap: TapConfig, home: string, discovery?: GitDiscoveryWarnings): string {
+export function tapRoot(tap: TapConfig, home: string, discovery?: GitDiscoveryState): string {
   if (tap.kind === "git") {
     migrateTapClone(tap, home);
     const tp = tapClonePath(tap, home);
-    ensureClone(tap.url, tp, discovery?.cloneFailures);
+    ensureClone(tap.url, tp, discovery?.cloneAuthFailures);
     return tapRootDir(tp, tap);
   }
   return tap.path;
@@ -79,7 +79,7 @@ export function indexTap(
   tap: TapConfig,
   home: string,
   rootOverride?: string,
-  discovery?: GitDiscoveryWarnings,
+  discovery?: GitDiscoveryState,
 ): TapIndex {
   const root = rootOverride ?? tapRoot(tap, home, discovery);
   const skills = new Map<string, SkillLocation[]>();
@@ -182,7 +182,7 @@ function maybeRecursiveIndex({
   readonly root: string;
   readonly index: TapIndex;
   readonly addDirectorySkill: (input: DirectorySkillInput) => void;
-  readonly discovery: GitDiscoveryWarnings | undefined;
+  readonly discovery: GitDiscoveryState | undefined;
 }): TapIndex {
   // §9 step 5.4: invalid standard candidates also prevent recursive fallback.
   if (index.skills.size > 0 || index.skipped.length > 0 || tap.discovery !== "recursive")

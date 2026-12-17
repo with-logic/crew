@@ -15,7 +15,8 @@
 
 import { CrewError } from "../../core/errors.ts";
 import type { Config, TapSource } from "../../core/types.ts";
-import type { GitDiscoveryWarnings } from "../../sources/discovery.ts";
+import { GitHubAuthError } from "../../git/repo/operation.ts";
+import type { GitDiscoveryState } from "../../sources/discovery.ts";
 import { type RejectedReferenceSkill, withRejectedManifests } from "./diagnostics.ts";
 import { ambiguityError, twoSegmentMissError } from "./errors.ts";
 import { indexTapAt, lookupInIndex, safeIndex } from "./tap-index-lookup.ts";
@@ -27,7 +28,7 @@ export function resolveThreeSegment(
   config: Config,
   home: string,
   roots: TapRoots,
-  discovery?: GitDiscoveryWarnings,
+  discovery?: GitDiscoveryState,
 ): NonTapNameCandidate {
   const tap = config.taps.find((t) => t.name === source.tap);
   if (!tap) {
@@ -64,7 +65,7 @@ export function resolveTwoSegment(
   config: Config,
   home: string,
   roots: TapRoots,
-  discovery?: GitDiscoveryWarnings,
+  discovery?: GitDiscoveryState,
 ): NonTapNameCandidate {
   const first = source.tap!;
   const second = source.name;
@@ -107,8 +108,8 @@ export function resolveTwoSegment(
       `\`${first}/${second}\` is a namespaced skill in multiple taps`,
     );
   }
-  throw withRejectedManifests(
-    twoSegmentMissError(first, second, source.ref, named?.failure),
-    rejected,
-  );
+  // A missing revision in the named tap still wins when no namespace matched.
+  const failure = roots.unavailable?.get(first) ?? named?.failure;
+  if (failure !== undefined && !(failure instanceof GitHubAuthError)) throw failure;
+  throw withRejectedManifests(twoSegmentMissError(first, second, source.ref, failure), rejected);
 }

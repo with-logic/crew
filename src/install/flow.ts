@@ -9,7 +9,7 @@ import { readConfig, writeConfig } from "../config/load.ts";
 import { crewHome } from "../core/paths.ts";
 import type { Config, ResolvedSkill, Scope } from "../core/types.ts";
 import { garbageCollectAutoTaps } from "../maintenance/auto-taps.ts";
-import { GitDiscoveryWarnings } from "../sources/discovery.ts";
+import { GitDiscoveryState } from "../sources/discovery.ts";
 import type { SkippedSkill } from "../sources/expand.ts";
 import { withThrowawayStore } from "../sources/store.ts";
 import { readState, writeState } from "../state/load.ts";
@@ -38,7 +38,7 @@ export interface InstallOptions {
   readonly kindHint?: KindHint;
   /** Opt direct git/path refs into recursive fallback discovery. */
   readonly recursive?: boolean;
-  readonly discovery?: GitDiscoveryWarnings;
+  readonly discovery?: GitDiscoveryState;
 }
 
 /** Full result: summary plus any "already installed" short-circuit records. */
@@ -76,7 +76,7 @@ export function runInstall(config: Config, options: InstallOptions): InstallFlow
       home,
       kindHint: options.kindHint ?? null,
       recursive: options.recursive ?? false,
-      discovery: options.discovery ?? new GitDiscoveryWarnings(),
+      discovery: options.discovery ?? new GitDiscoveryState(),
     });
   // §5.2: a dry run needs each skill's name and content hash but adds no
   // store entry; a new skill's `storePath` is gone once this returns.

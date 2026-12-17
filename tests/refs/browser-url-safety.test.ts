@@ -99,6 +99,18 @@ describe("query and fragment are dropped before grammar parsing", () => {
     expect(parsed.subpath).toBe(subpath);
   });
 
+  test.each(["gh:", "gl:", "bb:", "@"])(
+    "C-REF-30 %s drops shorthand query and fragment before parsing",
+    (prefix) => {
+      const repo = `${prefix}acme/skills`;
+      for (const suffix of ["#access_token=secret", "?ref=main#@v9//evil", "#secret/a"]) {
+        for (const tail of ["", "@main", "//python", "@main//python"]) {
+          expect(asGit(repo + tail + suffix)).toEqual(asGit(repo + tail));
+        }
+      }
+    },
+  );
+
   test("a query string cannot inject a subpath", () => {
     expect(asGit("https://github.com/acme/skills?x=//etc/passwd").subpath).toBe("");
   });

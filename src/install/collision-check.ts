@@ -20,7 +20,7 @@ import { tapClonePath } from "../core/repo-path.ts";
 import type { Config, TapConfig } from "../core/types.ts";
 import { hasSkillMd, loadSkillName } from "../skill/load.ts";
 import { tapRootDir } from "../sources/acquire/index.ts";
-import type { GitDiscoveryWarnings } from "../sources/discovery.ts";
+import type { GitDiscoveryState } from "../sources/discovery.ts";
 import { isGistTap } from "../sources/gist.ts";
 import { isDirectory } from "../util/fs.ts";
 import { indexTap } from "./tap-index.ts";
@@ -40,7 +40,7 @@ export function detectCollision(
   name: string,
   config: Config,
   home: string,
-  discovery?: GitDiscoveryWarnings,
+  discovery?: GitDiscoveryState,
 ): Collision | null {
   const tap = config.taps.find((t) => t.name === name);
   if (!tap) return null;
@@ -67,7 +67,7 @@ export function detectCollision(
 export function countSkills(
   tap: TapConfig,
   home: string,
-  discovery?: GitDiscoveryWarnings,
+  discovery?: GitDiscoveryState,
 ): number | null {
   const root = tapRootOnDisk(tap, home);
   if (root === null) return null;

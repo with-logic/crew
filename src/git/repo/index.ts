@@ -23,7 +23,7 @@ import { CrewError } from "../../core/errors.ts";
 import { displayUrl } from "../../refs/display-url.ts";
 import { exists, isDirectory } from "../../util/fs.ts";
 import { runGit } from "../exec.ts";
-import { runRemote } from "./operation.ts";
+import { type GitHubAuthError, runRemote, shareAuthFailure } from "./operation.ts";
 
 /** Clone a repo into `dest`. Shallow unless `full` is true. */
 export function cloneRepo(url: string, dest: string, full: boolean = false): void {
@@ -43,19 +43,11 @@ export function cloneRepo(url: string, dest: string, full: boolean = false): voi
 export function ensureClone(
   url: string,
   dest: string,
-  cloneFailures?: Map<string, CrewError>,
+  cloneAuthFailures?: Map<string, GitHubAuthError>,
 ): boolean {
   if (!exists(dest)) {
     // A later alias can migrate an old clone, so check the disk before reusing a failure.
-    const previous = cloneFailures?.get(dest);
-    if (previous) throw previous;
-    try {
-      cloneRepo(url, dest);
-    } catch (err) {
-      if (err instanceof CrewError && err.code === "source_unreachable" && err.remedy)
-        cloneFailures?.set(dest, err);
-      throw err;
-    }
+    shareAuthFailure(cloneAuthFailures, dest, () => cloneRepo(url, dest));
     return true;
   }
   if (!isDirectory(`${dest}/.git`)) {

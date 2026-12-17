@@ -7,16 +7,16 @@
  * than the shared clone's checked-out revision (§9 step 3).
  */
 
-import { CrewError } from "../../core/errors.ts";
 import type { TapConfig } from "../../core/types.ts";
-import type { GitDiscoveryWarnings } from "../../sources/discovery.ts";
+import { GitHubAuthError } from "../../git/repo/operation.ts";
+import type { GitDiscoveryState } from "../../sources/discovery.ts";
 import { sourceRelativePath } from "../../sources/path.ts";
 import { indexTap, type TapIndex, tapRoot } from "../tap-index.ts";
 import type { RejectedReferenceSkill } from "./diagnostics.ts";
 import type { NonTapNameCandidate, TapRoots } from "./types.ts";
 
 /** Reference-only namespace context, derived from the same indexed root (§8.3, §9). */
-export interface ReferenceTapIndex extends TapIndex {
+interface ReferenceTapIndex extends TapIndex {
   readonly skipped: readonly RejectedReferenceSkill[];
 }
 
@@ -25,9 +25,9 @@ export function indexTapAt(
   tap: TapConfig,
   home: string,
   roots: TapRoots,
-  discovery?: GitDiscoveryWarnings,
+  discovery?: GitDiscoveryState,
 ): ReferenceTapIndex {
-  const root = roots[tap.name] ?? tapRoot(tap, home, discovery);
+  const root = roots.paths?.[tap.name] ?? tapRoot(tap, home, discovery);
   const index = indexTap(tap, home, root, discovery);
   const skipped = index.skipped.map((skill): RejectedReferenceSkill => {
     const parts = sourceRelativePath(root, skill.path).split("/");
@@ -38,7 +38,7 @@ export function indexTapAt(
 }
 
 /**
- * Keep a failed lookup for the final diagnostic (§17.1). A tap that fails to
+ * Keep GitHub authentication failures for the final diagnostic (§17.1). A tap that fails to
  * materialize must not abort resolution across the other taps — the
  * caller is searching for a name and an unreadable tap simply cannot
  * contribute a candidate.
@@ -47,13 +47,12 @@ export function safeIndex(
   tap: TapConfig,
   home: string,
   roots: TapRoots,
-  discovery?: GitDiscoveryWarnings,
-): { index: ReferenceTapIndex | null; failure?: CrewError } {
+  discovery?: GitDiscoveryState,
+): { index: ReferenceTapIndex | null; failure?: GitHubAuthError } {
   try {
     return { index: indexTapAt(tap, home, roots, discovery) };
   } catch (err) {
-    if (err instanceof CrewError && err.code === "source_unreachable" && err.remedy)
-      return { index: null, failure: err };
+    if (err instanceof GitHubAuthError) return { index: null, failure: err };
     return { index: null };
   }
 }

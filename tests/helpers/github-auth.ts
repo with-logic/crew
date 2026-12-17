@@ -10,28 +10,36 @@ export const githubUrl = "https://github.com/acme/skills.git";
 export const missingCredentials =
   "fatal: could not read Username for 'https://github.com': terminal prompts disabled";
 
+const originalGlobal = process.env["GIT_CONFIG_GLOBAL"];
 const originalPath = process.env["PATH"]!;
 export const isolatedConfig = {
   GIT_CONFIG_NOSYSTEM: "1",
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_COUNT: "0",
-};
+} as const;
 
+/** Install a fake gh and private Git config per test. Return a getter for that test's bin directory. */
 export function useGitHubFixture(): () => string {
   let bin: string;
   beforeEach(() => {
     bin = makeTempDir();
     writeFileSync(join(bin, "gh"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
     process.env["PATH"] = `${bin}:${originalPath}`;
+    process.env["GIT_CONFIG_GLOBAL"] = join(bin, "gitconfig");
   });
   afterEach(() => {
     resetGitRunner();
     process.env["PATH"] = originalPath;
+    if (originalGlobal === undefined) delete process.env["GIT_CONFIG_GLOBAL"];
+    else process.env["GIT_CONFIG_GLOBAL"] = originalGlobal;
   });
   return () => bin;
 }
 
-// Exercise Git's real URL expansion, independent of the developer's insteadOf rules.
+/**
+ * Stub remote transport until the fixture resets the runner. Return the previous runner
+ * for local operations, including real URL probes with isolated rewrite rules.
+ */
 export function interceptTransport(
   stub: GitRunner,
   rewrite?: { from: string; to: string },
@@ -55,4 +63,14 @@ export function interceptTransport(
     return real(args, { ...options, cwd: options.cwd ?? probeDir, env });
   });
   return real;
+}
+
+/** Fail each remote operation with missing credentials and collect the attempts until reset. */
+export function recordMissingCredentials(): string[] {
+  const attempts: string[] = [];
+  interceptTransport((args) => {
+    attempts.push(args[0]!);
+    return { exitCode: 128, stdout: "", stderr: missingCredentials };
+  });
+  return attempts;
 }

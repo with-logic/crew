@@ -8,7 +8,7 @@
 import type { Config, TapConfig, TapSource } from "../../../core/types.ts";
 import { parseRef } from "../../../refs/parse.ts";
 import { withAcquiredTap } from "../../../sources/acquire/index.ts";
-import type { GitDiscoveryWarnings } from "../../../sources/discovery.ts";
+import type { GitDiscoveryState } from "../../../sources/discovery.ts";
 import type { SkippedSkill } from "../../../sources/expand.ts";
 import { findSiblingDep } from "../../dep-resolution/index.ts";
 import { attributeRef } from "../../tap-attribution.ts";
@@ -39,7 +39,7 @@ export function enqueueDeps(
   home: string,
   requireTap: (tap: TapConfig) => void,
   trees: DependencyTrees,
-  discovery?: GitDiscoveryWarnings,
+  discovery?: GitDiscoveryState,
 ): { items: PendingItem[]; config: Config; skipped: readonly SkippedSkill[] } {
   const items: PendingItem[] = [];
   const skipped: SkippedSkill[] = [];
@@ -100,7 +100,7 @@ export function enqueueDep(
   cwd: string,
   home: string,
   requireTap: (tap: TapConfig) => void,
-  discovery?: GitDiscoveryWarnings,
+  discovery?: GitDiscoveryState,
 ): { items: PendingItem[]; config: Config; skipped: readonly SkippedSkill[] } {
   const source = parseRef(depRef, cwd);
 

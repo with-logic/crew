@@ -14,7 +14,7 @@ import type { Config } from "../../core/types.ts";
 import { type NameCandidate, scanNameCandidates } from "../../install/attribute-bare-name.ts";
 import { ambiguityError } from "../../install/resolve-ref/errors.ts";
 import { shortLabelFor } from "../../install/resolve-ref/format.ts";
-import type { GitDiscoveryWarnings } from "../../sources/discovery.ts";
+import type { GitDiscoveryState } from "../../sources/discovery.ts";
 import { withTapLocks } from "../../sources/tap-lock.ts";
 import { safePath } from "../../util/redact.ts";
 import type { CommandContext } from "../types.ts";
@@ -51,7 +51,7 @@ export function promptBareNameAmbiguity(
   config: Config,
   trimmed: string,
   raw: string,
-  discovery?: GitDiscoveryWarnings,
+  discovery?: GitDiscoveryState,
 ): string {
   const candidates = withTapLocks(config.taps, ctx.home, () =>
     filterForAmbiguity(

@@ -13,9 +13,11 @@
  */
 
 import type { Config, TapConfig } from "../core/types.ts";
-import type { GitDiscoveryWarnings } from "../sources/discovery.ts";
+import type { GitHubAuthError } from "../git/repo/operation.ts";
+import type { GitDiscoveryState } from "../sources/discovery.ts";
 import type { RejectedReferenceSkill } from "./resolve-ref/diagnostics.ts";
-import { indexTapAt, type ReferenceTapIndex } from "./resolve-ref/tap-index-lookup.ts";
+import { safeIndex } from "./resolve-ref/tap-index-lookup.ts";
+import type { TapRoots } from "./resolve-ref/types.ts";
 import type { SkillLocation } from "./tap-index.ts";
 
 /** One concrete interpretation of a bare name. */
@@ -44,25 +46,23 @@ export function scanNameCandidates(
   name: string,
   config: Config,
   home: string,
-  roots: Readonly<Record<string, string | undefined>> = {},
-  discovery?: GitDiscoveryWarnings,
+  roots: TapRoots = {},
+  discovery?: GitDiscoveryState,
 ): {
   readonly candidates: readonly NameCandidate[];
   readonly rejected: readonly RejectedReferenceSkill[];
+  readonly tapAuthFailures: ReadonlyMap<string, GitHubAuthError>;
 } {
   const out: NameCandidate[] = [];
   const rejected: RejectedReferenceSkill[] = [];
+  const tapAuthFailures = new Map<string, GitHubAuthError>();
   for (const tap of config.taps) {
     if (tap.name === name) {
       out.push({ kind: "tap", tap });
     }
-    let index: ReferenceTapIndex;
-    try {
-      index = indexTapAt(tap, home, roots, discovery);
-    } catch {
-      // Soft-fail unreachable taps; same policy as search.
-      continue;
-    }
+    const { index, failure } = safeIndex(tap, home, roots, discovery);
+    if (failure) tapAuthFailures.set(tap.name, failure);
+    if (!index) continue;
     for (const skill of index.skipped) rejected.push({ ...skill, tap: tap.name });
     const skillLocs = index.skills.get(name);
     if (skillLocs) {
@@ -75,5 +75,5 @@ export function scanNameCandidates(
       out.push({ kind: "namespace", tap, namespace: name, members: nsMembers });
     }
   }
-  return { candidates: out, rejected };
+  return { candidates: out, rejected, tapAuthFailures };
 }

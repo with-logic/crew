@@ -37,7 +37,7 @@ import { assertNoSymlinkEscape } from "../../util/symlink-containment.ts";
 import { isGistTap } from "../gist.ts";
 import { assertRecordedSourcePath } from "../path.ts";
 import { isSourceDirectory } from "../read.ts";
-import { acquireGitRevision, type PreparedSources } from "./revision.ts";
+import { acquireGitRevision, type GitRevisionResolver } from "./revision.ts";
 import { assertRecordedGitLocation } from "./skill-path.ts";
 
 /** Output of acquisition. */
@@ -62,7 +62,7 @@ export interface AcquiredTap {
 export function acquireTap(
   tap: TapConfig,
   home: string = crewHome(),
-  prepared?: PreparedSources,
+  resolver?: GitRevisionResolver,
 ): AcquiredTap {
   if (tap.kind === "path") {
     if (!isSourceDirectory(tap.path)) {
@@ -76,7 +76,7 @@ export function acquireTap(
   }
   // kind === "git"
   // §9 step 3: Git's `@` is checkout HEAD, even after a refs-only fetch.
-  const { clonePath, resolvedSha: sha } = acquireGitRevision(tap, null, home, prepared);
+  const { clonePath, resolvedSha: sha } = acquireGitRevision(tap, null, home, resolver);
   // `tapRootDir` proves containment (lexical + symlink) as it resolves.
   const rootDir = tapRootDir(clonePath, tap);
   if (!isSourceDirectory(rootDir, false)) {
@@ -103,12 +103,12 @@ export function withAcquiredTap<T>(
   ref: string | null,
   home: string,
   fn: (acquired: AcquiredTap) => T,
-  prepared?: PreparedSources,
+  resolver?: GitRevisionResolver,
 ): T {
   if (ref === null || tap.kind === "path") {
-    return fn(acquireTap(tap, home, prepared));
+    return fn(acquireTap(tap, home, resolver));
   }
-  const { clonePath, resolvedSha: sha, pinned } = acquireGitRevision(tap, ref, home, prepared);
+  const { clonePath, resolvedSha: sha, pinned } = acquireGitRevision(tap, ref, home, resolver);
   return withExportedTree(clonePath, sha, tap.subpath, home, (rootDir) =>
     fn({ rootDir, resolvedSha: sha, pinned }),
   );
@@ -132,16 +132,16 @@ export function withAcquiredSkillPath<T>(
   skillPath: string,
   home: string,
   fn: (acquired: Pick<AcquiredTap, "resolvedSha" | "pinned">, sourcePath: string) => T,
-  prepared?: PreparedSources,
+  resolver?: GitRevisionResolver,
 ): T {
   assertRecordedSourcePath(skillPath);
   if (ref === null || tap.kind === "path") {
-    const acquired = acquireTap(tap, home, prepared);
+    const acquired = acquireTap(tap, home, resolver);
     const selected = join(acquired.rootDir, skillPath);
     if (tap.kind === "git") assertRecordedGitLocation(acquired.rootDir, selected);
     return fn({ resolvedSha: acquired.resolvedSha, pinned: acquired.pinned }, selected);
   }
-  const { clonePath, resolvedSha: sha, pinned } = acquireGitRevision(tap, ref, home, prepared);
+  const { clonePath, resolvedSha: sha, pinned } = acquireGitRevision(tap, ref, home, resolver);
   const exportPath =
     skillPath.length === 0
       ? tap.subpath

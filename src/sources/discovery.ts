@@ -1,14 +1,15 @@
-/** Command-local Git discovery warnings and failed tap clones (§9 step 5, §17.1). */
+/** Command-local Git discovery warnings and authentication failures (§9 step 5, §17.1). */
 
-import type { CrewError } from "../core/errors.ts";
+import type { GitHubAuthError } from "../git/repo/operation.ts";
 
 const WARNING =
   "warning: Git skill discovery skipped symlink entries; link targets were not followed.";
 
 /** All scans in one command share their discovery results. */
-export class GitDiscoveryWarnings {
+export class GitDiscoveryState {
   /** A private tap may be scanned once per name and again for ambiguity. */
-  readonly cloneFailures = new Map<string, CrewError>();
+  readonly cloneAuthFailures = new Map<string, GitHubAuthError>();
+  readonly fetchAuthFailures = new Map<string, GitHubAuthError>();
   private skippedSymlink: boolean;
 
   constructor() {

@@ -7,7 +7,7 @@ import type { TapConfig } from "../../core/types.ts";
 import { indexTap, type SkillLocation } from "../../install/tap-index.ts";
 import { displayText } from "../../refs/display-url.ts";
 import { loadSkill } from "../../skill/load.ts";
-import { GitDiscoveryWarnings } from "../../sources/discovery.ts";
+import { GitDiscoveryState } from "../../sources/discovery.ts";
 import { withRemedy } from "../../util/error-remedy.ts";
 import { sanitizeLine } from "../../util/redact.ts";
 import { isSourceReadFailure, sourceReadFailure } from "../../util/source-read.ts";
@@ -22,7 +22,7 @@ export function collectConfiguredHits(
 ): ConfiguredSearchResult {
   const hits: SearchHit[] = [];
   const warnings: string[] = [];
-  const discovery = new GitDiscoveryWarnings();
+  const discovery = new GitDiscoveryState();
   for (const tap of taps)
     collectHitsFromTap(tap, query, installIndex, home, hits, warnings, discovery);
   warnings.push(...discovery.warnings());
@@ -37,7 +37,7 @@ function collectHitsFromTap(
   home: string,
   hits: SearchHit[],
   warnings: string[],
-  discovery: GitDiscoveryWarnings,
+  discovery: GitDiscoveryState,
 ): void {
   let index: ReturnType<typeof indexTap>;
   try {

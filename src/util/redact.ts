@@ -94,6 +94,8 @@ function redactStandardUrl(token: string): string {
     // Malformed remotes may still carry credentials (§5.2); fail closed.
     return REDACTED;
   }
+  // A shorthand can expand to a clone URL carrying a private fragment.
+  url.hash = "";
   if (url.password.length > 0) {
     url.password = REDACTED;
   } else if (url.username.length > 0 && url.username !== "git") {

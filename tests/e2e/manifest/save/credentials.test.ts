@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { resetGitRunner, setGitRunner } from "../../../../src/git/exec.ts";
+import { parseRef } from "../../../../src/refs/parse.ts";
 import { makeCrewHome } from "../../../helpers/env.ts";
 import { redirectClaudeCode, restoreClaudeCode } from "../../../helpers/scoped-install.ts";
 import { crew, makeProject, makeSkillRepo } from "../helpers.ts";
@@ -36,12 +37,18 @@ for (const flag of ["--verbose", "--json"]) {
     [`${https}?token=fixture-secret`, `${https}?token=***`],
     [`${https}#access_token=fixture-secret`, https],
     [`${repo}#access_token=fixture-secret`, repo],
+    ["gh:acme/skills#access_token=fixture-secret", "gh:acme/skills"],
+    ["gl:acme/skills#access_token=fixture-secret", "gl:acme/skills"],
+    ["bb:acme/skills#access_token=fixture-secret", "bb:acme/skills"],
+    ["@acme/skills#access_token=fixture-secret", "@acme/skills"],
   ] as const)(
     `C-REF-28 C-RC-51 C-RC-55 install and uninstall --save ${flag} mask %s`,
     (ref, masked) => {
       const home = makeCrewHome();
       const project = makeProject([]);
-      serveLocally(ref.includes("@") ? ref : https);
+      const source = parseRef(ref, project);
+      if (source.type !== "git") throw new Error("Expected a Git source");
+      serveLocally(source.url);
 
       const added = crew(home, project, ["install", "--save", ref, flag]);
       expect(added.code).toBe(0);

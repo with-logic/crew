@@ -7,7 +7,7 @@
  */
 
 import type { TapConfig } from "../core/types.ts";
-import type { GitDiscoveryWarnings } from "../sources/discovery.ts";
+import type { GitDiscoveryState } from "../sources/discovery.ts";
 import { isSourceDirectory } from "../sources/read.ts";
 import { indexTap, type RejectedTapSkill } from "./tap-index.ts";
 
@@ -26,7 +26,7 @@ export function currentTapChildren(
   tap: TapConfig,
   home: string,
   rootDir: string,
-  discovery?: GitDiscoveryWarnings,
+  discovery?: GitDiscoveryState,
 ): CurrentTapCatalog {
   const children: CurrentTapChild[] = [];
   const skipped: RejectedTapSkill[] = [];

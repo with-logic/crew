@@ -8,7 +8,6 @@ import { type GitRunOptions, runGit } from "../../src/git/exec.ts";
 import { cloneRepo, fetchRefs } from "../../src/git/repo/index.ts";
 import { remoteCommitOf } from "../../src/git/repo/remote.ts";
 import { makeGitRepo, makeTempDir } from "../helpers/fixtures.ts";
-
 import {
   interceptTransport,
   isolatedConfig,
@@ -52,7 +51,7 @@ test.each([
   "https://user@github.com/acme/skills.git",
   "https://user:pass@github.com/acme/skills.git",
   "https://github.com:8443/acme/skills.git",
-])("C-INST-27 leaves %s alone even on a matching diagnostic", (remote) => {
+])("C-INST-28 leaves %s alone even on a matching diagnostic", (remote) => {
   const calls: GitRunOptions[] = [];
   interceptTransport((_, options) => {
     calls.push(options);
@@ -60,7 +59,7 @@ test.each([
   });
   expect(failureOf(() => remoteCommitOf(remote, null))).toMatchObject(unreachable);
   expect(calls).toHaveLength(1);
-  expect(calls[0]!.env).toBeUndefined();
+  expect(calls[0]!.env).toEqual(/^https:.*@github\.com/.test(remote) ? { LC_ALL: "C" } : undefined);
 });
 
 test.each([
@@ -71,7 +70,7 @@ test.each([
   [128, missing.replace("github.com", "mirror.example")],
   [128, `remote: ${missing}`],
   [124, missing],
-] as const)("C-INST-27 no retry on exit %i with %s", (exitCode, stderr) => {
+] as const)("C-INST-28 no retry on exit %i with %s", (exitCode, stderr) => {
   let attempts = 0;
   interceptTransport(() => {
     attempts++;
@@ -101,7 +100,6 @@ test("C-INST-27 fetch uses the cached clone's actual origin and working director
 });
 
 // Exercise Git's real credential protocol without any network transport.
-// The first helper sees only "get", even when Git approves the retry.
 test("C-INST-27 remote lookup isolates the GitHub CLI helper from existing storage", () => {
   const events = join(bin(), "events");
   writeFileSync(
@@ -155,7 +153,7 @@ test.each([
   [github, "https://ci-bot@github.com/"],
   [github, "git@github.com:"],
   ["https://ci-bot@mirror.example/", github],
-] as const)("C-INST-27 respects the Git URL rewrite from %s to %s", (from, to) => {
+] as const)("C-INST-28 respects the Git URL rewrite from %s to %s", (from, to) => {
   const source = url.replace(github, from);
   const cwd = makeTempDir();
   makeGitRepo(cwd);
@@ -164,7 +162,7 @@ test.each([
   interceptTransport(
     (args, options) => {
       calls.push(args[0]!);
-      expect(options.env).toBeUndefined();
+      expect(options.env).toEqual(to.endsWith("github.com/") ? { LC_ALL: "C" } : undefined);
       return { exitCode: 128, stdout: "", stderr: missing };
     },
     { from, to },
@@ -175,13 +173,16 @@ test.each([
   expect(calls).toEqual(["clone", "ls-remote", "fetch"]);
 });
 
-test("C-INST-27 a GitHub HTTPS alias retries clone and lookup without changing the source", () => {
+test("C-INST-28 a GitHub HTTPS alias retries clone, lookup and fetch", () => {
   const alias = "https://mirror.example/skills.git";
+  const cwd = makeTempDir();
+  makeGitRepo(cwd);
+  runGit(["remote", "add", "origin", alias], { cwd });
   const calls: string[] = [];
   interceptTransport(
     (args, options) => {
       expect(options.env?.["GIT_TERMINAL_PROMPT"]).toBe("0");
-      expect(args).toContain(alias);
+      expect(args).toContain(args.includes("fetch") ? "origin" : alias);
       calls.push(args[0]!);
       return { exitCode: 128, stdout: "", stderr: missing };
     },
@@ -191,5 +192,6 @@ test("C-INST-27 a GitHub HTTPS alias retries clone and lookup without changing t
   expect(clone).toMatchObject(unreachable);
   expect(clone.remedy).toContain("git@github.com:acme/skills.git");
   expect(failureOf(() => remoteCommitOf(alias, null))).toMatchObject(unreachable);
-  expect(calls).toEqual(["clone", "-c", "ls-remote", "-c"]);
+  expect(failureOf(() => fetchRefs(cwd))).toMatchObject(unreachable);
+  expect(calls).toEqual(["clone", "-c", "ls-remote", "-c", "fetch", "-c"]);
 });

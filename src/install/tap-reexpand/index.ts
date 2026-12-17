@@ -25,8 +25,8 @@
 import type { TargetBaseFailures } from "../../agents/target-lock/index.ts";
 import type { Config, StateEntry, StateFile } from "../../core/types.ts";
 import { isManifestOwned } from "../../manifest/index.ts";
-import type { PreparedSources } from "../../sources/acquire/revision.ts";
-import type { GitDiscoveryWarnings } from "../../sources/discovery.ts";
+import type { GitRevisionResolver } from "../../sources/acquire/revision.ts";
+import type { GitDiscoveryState } from "../../sources/discovery.ts";
 import { entryIdentity } from "../../state/collections/index.ts";
 import { hasUsableProjectRoot } from "../../state/validation.ts";
 import { isDirectory } from "../../util/fs.ts";
@@ -65,9 +65,9 @@ export function reexpandTaps(
   installOne: InstallNewChild,
   dryRun: boolean = false,
   missingProjectRoots?: ReadonlySet<string>,
-  prepared?: PreparedSources,
+  prepared?: GitRevisionResolver,
   baseFailures?: TargetBaseFailures,
-  discovery?: GitDiscoveryWarnings,
+  discovery?: GitDiscoveryState,
 ): TapReexpandResult {
   const added: StateEntry[] = [];
   const updated: StateEntry[] = [];

@@ -27,7 +27,7 @@ import { CrewError } from "../core/errors.ts";
 import type { LoadedSkill } from "../core/types.ts";
 import { hasSkillMd, loadSkill } from "../skill/load.ts";
 import { isSourceReadFailure } from "../util/source-read.ts";
-import type { GitDiscoveryWarnings } from "./discovery.ts";
+import type { GitDiscoveryState } from "./discovery.ts";
 import { isSourceDirectory, listSourceDirectory } from "./read.ts";
 import { findRecursiveSkillDirs } from "./recursive.ts";
 
@@ -49,7 +49,7 @@ export interface ExpansionResult {
 
 /** Options that affect multi-skill discovery. */
 export interface ExpandOptions {
-  readonly discovery?: GitDiscoveryWarnings;
+  readonly discovery?: GitDiscoveryState;
   /**
    * If standard expansion finds no candidates, search recursively for
    * skill-shaped directories. This fallback always excludes linked descendant directories.
@@ -103,7 +103,7 @@ function noSkillsFound(rootDir: string): CrewError {
 function collectWithNamespaces(
   skillsDir: string,
   followSymlinks: boolean,
-  discovery?: GitDiscoveryWarnings,
+  discovery?: GitDiscoveryState,
 ): ExpansionResult {
   const valid: LoadedSkill[] = [];
   const skipped: SkippedSkill[] = [];
@@ -127,7 +127,7 @@ function collectWithNamespaces(
 function collectSkillChildren(
   dir: string,
   followSymlinks: boolean,
-  discovery?: GitDiscoveryWarnings,
+  discovery?: GitDiscoveryState,
 ): ExpansionResult {
   const valid: LoadedSkill[] = [];
   const skipped: SkippedSkill[] = [];
@@ -140,7 +140,7 @@ function collectSkillChildren(
   return { valid, skipped };
 }
 
-function collectRecursive(rootDir: string, discovery?: GitDiscoveryWarnings): ExpansionResult {
+function collectRecursive(rootDir: string, discovery?: GitDiscoveryState): ExpansionResult {
   const valid: LoadedSkill[] = [];
   const skipped: SkippedSkill[] = [];
   for (const dir of findRecursiveSkillDirs(rootDir, discovery)) {

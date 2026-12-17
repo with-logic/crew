@@ -18,6 +18,10 @@ export type KindHint = SpecificKindHint | "non-tap" | null;
  * here, so resolution reads the requested commit rather than the shared
  * clone's checked-out revision (§9 step 3).
  */
-export type TapRoots = Readonly<Record<string, string | undefined>>;
+export interface TapRoots {
+  readonly paths?: Readonly<Record<string, string | undefined>>;
+  /** Acquisition failures belong to this revision only. Report them only on a miss. */
+  readonly unavailable?: ReadonlyMap<string, unknown>;
+}
 
 export type NonTapNameCandidate = Exclude<NameCandidate, { readonly kind: "tap" }>;

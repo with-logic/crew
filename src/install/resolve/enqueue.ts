@@ -9,7 +9,8 @@
 import { join } from "node:path";
 import type { Config, SkillMetadata, TapConfig } from "../../core/types.ts";
 import { type AcquiredTap, withAcquiredTap } from "../../sources/acquire/index.ts";
-import type { GitDiscoveryWarnings } from "../../sources/discovery.ts";
+import { discoverySources } from "../../sources/acquire/revision.ts";
+import type { GitDiscoveryState } from "../../sources/discovery.ts";
 import type { SkippedSkill } from "../../sources/expand.ts";
 import type { StoredSkill } from "../../sources/store.ts";
 import { type KindHint, resolveTapRef } from "../resolve-ref/index.ts";
@@ -55,7 +56,7 @@ export function enqueueTapRef(
   home: string,
   explicit: boolean,
   kindHint: KindHint,
-  discovery?: GitDiscoveryWarnings,
+  discovery?: GitDiscoveryState,
 ): { items: PendingItem[]; config: Config; skipped: readonly SkippedSkill[] } {
   // Whole-tap install short-circuit: bare `<name>` that is the name of
   // a configured tap. Cross-tap collisions are handled earlier in the
@@ -68,84 +69,95 @@ export function enqueueTapRef(
   ) {
     const matched = config.taps.find((c) => c.name === source.name);
     if (matched) {
-      const expansion = withAcquiredTap(matched, source.ref, home, (acquired) =>
-        expandSkillsAsItems(
-          acquired.rootDir,
-          matched,
-          "",
-          acquired.resolvedSha,
-          source.ref,
-          acquired.pinned,
-          explicit,
-          true,
-          home,
-          discovery,
-        ),
+      const expansion = withAcquiredTap(
+        matched,
+        source.ref,
+        home,
+        (acquired) =>
+          expandSkillsAsItems(
+            acquired.rootDir,
+            matched,
+            "",
+            acquired.resolvedSha,
+            source.ref,
+            acquired.pinned,
+            explicit,
+            true,
+            home,
+            discovery,
+          ),
+        discoverySources(home, discovery),
       );
       return { items: expansion.items, config, skipped: expansion.skipped };
     }
   }
 
   // Export candidate commits before matching, including namespace fallback.
-  return withResolutionRoots(source, config, home, (atRef, roots, acquired) => {
-    const candidate = resolveTapRef(
-      {
-        type: "tap",
-        tap: source.tap,
-        namespace: source.namespace,
-        name: source.name,
-        ref: source.ref,
-      },
-      atRef,
-      home,
-      kindHint,
-      roots,
-      discovery,
-    );
-
-    if (candidate.kind === "namespace") {
-      const items: PendingItem[] = [];
-      const skipped: SkippedSkill[] = [];
-      const run = (acq: AcquiredTap): void => {
-        for (const member of candidate.members) {
-          const expansion = expandSkillsAsItems(
-            memberPath(acq.rootDir, member, source.ref),
-            candidate.tap,
-            member.tapRelativePath,
-            acq.resolvedSha,
-            source.ref,
-            acq.pinned,
-            explicit,
-            true,
-            home,
-            discovery,
-          );
-          items.push(...expansion.items);
-          skipped.push(...expansion.skipped);
-        }
-      };
-      if (acquired) run(acquired);
-      else withAcquiredTap(candidate.tap, source.ref, home, run);
-      return { items, config, skipped };
-    }
-
-    const skill = candidate as Extract<typeof candidate, { kind: "skill" }>;
-    const expand = (acq: AcquiredTap) =>
-      expandSkillsAsItems(
-        memberPath(acq.rootDir, skill.location, source.ref),
-        skill.tap,
-        skill.location.tapRelativePath,
-        acq.resolvedSha,
-        source.ref,
-        acq.pinned,
-        explicit,
-        false,
+  return withResolutionRoots(
+    source,
+    config,
+    home,
+    (atRef, roots, acquired) => {
+      const candidate = resolveTapRef(
+        {
+          type: "tap",
+          tap: source.tap,
+          namespace: source.namespace,
+          name: source.name,
+          ref: source.ref,
+        },
+        atRef,
         home,
+        kindHint,
+        roots,
         discovery,
       );
-    const expansion = acquired
-      ? expand(acquired)
-      : withAcquiredTap(skill.tap, source.ref, home, expand);
-    return { items: expansion.items, config, skipped: expansion.skipped };
-  });
+
+      if (candidate.kind === "namespace") {
+        const items: PendingItem[] = [];
+        const skipped: SkippedSkill[] = [];
+        const run = (acq: AcquiredTap): void => {
+          for (const member of candidate.members) {
+            const expansion = expandSkillsAsItems(
+              memberPath(acq.rootDir, member, source.ref),
+              candidate.tap,
+              member.tapRelativePath,
+              acq.resolvedSha,
+              source.ref,
+              acq.pinned,
+              explicit,
+              true,
+              home,
+              discovery,
+            );
+            items.push(...expansion.items);
+            skipped.push(...expansion.skipped);
+          }
+        };
+        if (acquired) run(acquired);
+        else withAcquiredTap(candidate.tap, source.ref, home, run);
+        return { items, config, skipped };
+      }
+
+      const skill = candidate as Extract<typeof candidate, { kind: "skill" }>;
+      const expand = (acq: AcquiredTap) =>
+        expandSkillsAsItems(
+          memberPath(acq.rootDir, skill.location, source.ref),
+          skill.tap,
+          skill.location.tapRelativePath,
+          acq.resolvedSha,
+          source.ref,
+          acq.pinned,
+          explicit,
+          false,
+          home,
+          discovery,
+        );
+      const expansion = acquired
+        ? expand(acquired)
+        : withAcquiredTap(skill.tap, source.ref, home, expand);
+      return { items: expansion.items, config, skipped: expansion.skipped };
+    },
+    discovery,
+  );
 }

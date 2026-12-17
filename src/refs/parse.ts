@@ -31,12 +31,17 @@ import {
 } from "./git-url.ts";
 import { looksLikePath, NAME_PATTERN, parsePath, parseTap } from "./parsers.ts";
 
+/** Discard private shorthand suffixes before checking the owner/repo or parsing any tails (§8.2). */
+export function stripShorthandSuffix(input: string): string {
+  return input.startsWith("@") || looksLikeShorthand(input) ? input.split(/[?#]/, 1)[0]! : input;
+}
+
 /** Parse a skill reference per §8. `cwd` is used to resolve relative paths. */
 export function parseRef(raw: string, cwd: string = process.cwd()): Source {
   if (typeof raw !== "string" || raw.trim().length === 0) {
     throw new CrewError("invalid_ref", "no skill reference given");
   }
-  const ref = raw.trim();
+  const ref = stripShorthandSuffix(raw.trim());
 
   // §8.5 precedence: path > explicit URL / shorthand > leading-@ GitHub
   // shorthand > scheme-less host > contains // > tap.

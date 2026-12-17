@@ -17,7 +17,7 @@ import { CrewError } from "../../core/errors.ts";
 import { crewHome } from "../../core/paths.ts";
 import type { Config, ResolvedSkill, TapConfig } from "../../core/types.ts";
 import { withDiscoveredTapLocks } from "../../sources/discovered-tap-locks.ts";
-import { GitDiscoveryWarnings } from "../../sources/discovery.ts";
+import { GitDiscoveryState } from "../../sources/discovery.ts";
 import type { SkippedSkill } from "../../sources/expand.ts";
 import type { KindHint } from "../resolve-ref/index.ts";
 import { topoSort } from "../topo.ts";
@@ -28,7 +28,7 @@ import { enqueueRoot, sameInstallSetSource, sourceLabel, tapsOfRoots } from "./r
 
 /** Options for resolution. */
 export interface ResolveOptions {
-  readonly discovery: GitDiscoveryWarnings;
+  readonly discovery: GitDiscoveryState;
   readonly cwd: string;
   readonly home: string;
   /**
@@ -67,7 +67,7 @@ export function resolveInstallSet(
   options: Partial<ResolveOptions> = {},
 ): ResolveResult {
   const home = options.home ?? crewHome();
-  const discovery = options.discovery ?? new GitDiscoveryWarnings();
+  const discovery = options.discovery ?? new GitDiscoveryState();
   // The taps the root references name are known before anything is acquired.
   const cwd = options.cwd ?? process.cwd();
   const rootTaps = tapsOfRoots(refs, startingConfig, cwd, options.recursive ?? false);
@@ -84,7 +84,7 @@ function resolveLockedInstallSet(
   options: Partial<ResolveOptions>,
   requireTap: (tap: TapConfig) => void,
   trees: DependencyTrees,
-  discovery: GitDiscoveryWarnings,
+  discovery: GitDiscoveryState,
 ): ResolveResult {
   const cwd = options.cwd ?? process.cwd();
   const home = options.home ?? crewHome();
