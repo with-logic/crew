@@ -49,11 +49,11 @@ export function installEveryProject(ctx: CommandContext, installOne: InstallOne)
   const root = governing?.projectRoot ?? ctx.cwd;
   // Every candidate is checked before any project is installed.
   const nested = nestedProjectDirs(root);
-  if (nested.length === 0) return installOne(ctx, governing?.file);
   // The governing project first, then those beneath it in path order. An
   // error raised by one stops the run there; what earlier ones did stands.
-  // Under `--latest`, projects that name the same source share one lookup of it.
+  // Under `--latest`, subpaths can share a lookup even within a single manifest.
   return withSharedRemoteLookups(() => {
+    if (nested.length === 0) return installOne(ctx, governing?.file);
     const outputs: ProjectOutput[] = [];
     if (governing) {
       outputs.push({ manifestFile: governing.file, output: installOne(ctx, governing.file) });

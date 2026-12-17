@@ -8,6 +8,7 @@
 import type { TapReexpandRow } from "../../install/tap-reexpand/index.ts";
 import type { UpdateRow } from "../../install/update/types.ts";
 import { displayText } from "../../refs/display-url.ts";
+import { withRemedy } from "../../util/error-remedy.ts";
 import { columns, plural } from "../../util/format.ts";
 import { sanitizeLine } from "../../util/redact.ts";
 import type { Styler } from "../../util/term.ts";
@@ -44,11 +45,12 @@ export function renderUpdate(input: RenderUpdateInput, style: Styler): string[] 
       lines.push(
         `${style.symbol("warn")} couldn't refresh tap ${style.bold(displayField(tr.name))} ${style.dim(`(${code})`)}`,
       );
-      lines.push(
-        style.dim(
-          `  using the last-fetched copy; try \`crew tap update ${displayField(tr.name)}\` later`,
-        ),
-      );
+      if (tr.error.remedy)
+        lines.push(style.dim(`  ${sanitizeLine(withRemedy(tr.error.message, tr.error))}`));
+      const retry = tr.error.remedy
+        ? ""
+        : `; try \`crew tap update ${displayField(tr.name)}\` later`;
+      lines.push(style.dim(`  using the last-fetched copy${retry}`));
     }
   }
   if (lines.length > 0) lines.push("");

@@ -104,6 +104,9 @@ export function installNetworkTripwire(): void {
   setBaseGitRunner(guard);
 
   function guard(args: readonly string[], options: GitRunOptions) {
+    // This exact form only expands local URL rewrites and exits before transport.
+    if (args[0] === "ls-remote" && args[1] === "--get-url" && args[2] === "--")
+      return real(args, options);
     const op = args.find((a) => REMOTE_OPS.has(a));
     const remote = op === undefined ? null : remoteArgument(args);
     if (op !== undefined && remote !== null && !isLocalRemote(remote) && !allowRemotes) {

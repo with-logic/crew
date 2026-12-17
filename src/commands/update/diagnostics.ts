@@ -47,7 +47,9 @@ export function renderQuietUpdateErrors(
   }
   for (const row of plan.tapRows) {
     if (row.kind === "failed" && namedTaps.has(row.name))
-      lines.push(failureLine(`tap ${row.name}`, row.error.code, row.error.message));
+      lines.push(
+        failureLine(`tap ${row.name}`, row.error.code, row.error.message, row.error.remedy),
+      );
   }
   return lines;
 }

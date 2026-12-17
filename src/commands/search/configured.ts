@@ -51,12 +51,12 @@ function collectHitsFromTap(
       warnings.push(`warning: tap \`${sanitizeLine(tap.name)}\` skipped — ${err.message}`);
       return;
     }
-    // Source-file read failures carry their local path; acquisition failures do not.
-    const isSourceReadFailure =
+    // Keep actionable authentication hints as well as local source-read diagnostics.
+    const hasDetails =
       err instanceof CrewError &&
       err.code === "source_unreachable" &&
-      typeof err.details["path"] === "string";
-    if (isSourceReadFailure) {
+      (typeof err.details["path"] === "string" || err.remedy);
+    if (hasDetails) {
       warnings.push(
         sanitizeLine(
           withRemedy(`warning: tap \`${tap.name}\` skipped (${err.code}) — ${err.message}`, err),

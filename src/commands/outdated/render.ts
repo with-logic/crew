@@ -16,6 +16,7 @@
 import type { TapReexpandRow } from "../../install/tap-reexpand/index.ts";
 import type { UpdateRow } from "../../install/update/types.ts";
 import { displayText } from "../../refs/display-url.ts";
+import { withRemedy } from "../../util/error-remedy.ts";
 import { columns, plural } from "../../util/format.ts";
 import { sanitizeLine } from "../../util/redact.ts";
 import type { Styler } from "../../util/term.ts";
@@ -68,6 +69,8 @@ export function renderOutdated(input: RenderOutdatedInput, style: Styler): strin
       lines.push(
         `${style.symbol("warn")} couldn't refresh tap ${style.bold(displayField(tr.name))} ${style.dim(`(${code})`)}`,
       );
+      if (tr.error.remedy)
+        lines.push(style.dim(`  ${sanitizeLine(withRemedy(tr.error.message, tr.error))}`));
       lines.push(style.dim("  showing what's known from the last-fetched copy"));
     }
   }

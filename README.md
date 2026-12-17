@@ -481,7 +481,9 @@ leaves your git settings alone.
 If you use SSH, pass the SSH URL directly with
 `crew install git@github.com:acme/skills.git`. Other hosts, including
 GitHub Enterprise Server, use your usual git setup. Pair the install with
-`crew autoupdate enable` to pick up new skills automatically.
+`crew autoupdate enable` to pick up new skills automatically. For background
+updates, git needs credentials in the scheduler's environment or `gh` on
+the scheduler's `PATH` for github.com.
 
 **How do I give everyone on a project the same skills?** Check in a `.crewrc`
 at the top of the project: one skill reference per line. `crew install` with

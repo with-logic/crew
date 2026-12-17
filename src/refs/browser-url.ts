@@ -71,7 +71,8 @@ export function normalizeBrowserUrl(raw: string): BrowserUrlParts {
   const host = u.hostname.toLowerCase().replace(/^www\./, "");
   // Userinfo is kept: `https://user:token@host/o/r` must still clone. It is
   // never printed directly — every message renders through `displayUrl`.
-  const credentials = u.username ? `${u.username}${u.password ? `:${u.password}` : ""}@` : "";
+  const credentials =
+    u.username || u.password ? `${u.username}${u.password ? `:${u.password}` : ""}@` : "";
   const origin = `${u.protocol}//${credentials}${host}${u.port ? `:${u.port}` : ""}`;
   const segments = u.pathname.split("/").filter(Boolean);
 

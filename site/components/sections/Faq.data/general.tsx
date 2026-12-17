@@ -78,7 +78,8 @@ export const GENERAL = [
         <p>
           Every <code>main</code>-merge automatically becomes installable team-wide. Pair it with{" "}
           <code>crew autoupdate enable</code> and every machine pulls approved skill updates on the
-          next interval.
+          next interval. For background updates, git needs credentials in the scheduler's
+          environment or <code>gh</code> on its <code>PATH</code> for github.com.
         </p>
       </>
     ),

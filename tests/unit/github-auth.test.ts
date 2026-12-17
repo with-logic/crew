@@ -1,38 +1,32 @@
 /** GitHub HTTPS authentication boundaries for remote git operations (§17.1, C-INST-27). */
 
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type GitRunOptions, resetGitRunner, runGit, setGitRunner } from "../../src/git/exec.ts";
+import { type GitRunOptions, runGit } from "../../src/git/exec.ts";
 import { cloneRepo, fetchRefs } from "../../src/git/repo/index.ts";
 import { remoteCommitOf } from "../../src/git/repo/remote.ts";
 import { makeGitRepo, makeTempDir } from "../helpers/fixtures.ts";
 
-const url = "https://github.com/acme/skills.git";
-const missing =
-  "fatal: could not read Username for 'https://github.com': terminal prompts disabled";
-const originalPath = process.env["PATH"]!;
-let bin: string;
+import {
+  interceptTransport,
+  isolatedConfig,
+  missingCredentials as missing,
+  githubUrl as url,
+  useGitHubFixture,
+} from "../helpers/github-auth.ts";
 
-beforeEach(() => {
-  bin = makeTempDir();
-  writeFileSync(join(bin, "gh"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
-  process.env["PATH"] = `${bin}:${originalPath}`;
-});
-afterEach(() => {
-  resetGitRunner();
-  process.env["PATH"] = originalPath;
-});
+const bin = useGitHubFixture();
 
 test("C-INST-27 a public or authenticated repository succeeds on the first attempt", () => {
   let attempts = 0;
-  setGitRunner((args, options) => {
+  interceptTransport((args, options) => {
     attempts++;
-    expect(args).toEqual(["clone", url, bin]);
+    expect(args).toEqual(["clone", url, bin()]);
     expect(options.env?.["GIT_TERMINAL_PROMPT"]).toBe("0");
     return { exitCode: 0, stdout: "", stderr: "" };
   });
-  cloneRepo(url, bin, true);
+  cloneRepo(url, bin(), true);
   expect(attempts).toBe(1);
 });
 
@@ -48,7 +42,7 @@ test.each([
   "https://github.com:8443/acme/skills.git",
 ])("C-INST-27 leaves %s alone even on a matching diagnostic", (remote) => {
   const calls: GitRunOptions[] = [];
-  setGitRunner((_, options) => {
+  interceptTransport((_, options) => {
     calls.push(options);
     return { exitCode: 128, stdout: "", stderr: missing };
   });
@@ -67,7 +61,7 @@ test.each([
   [124, missing],
 ] as const)("C-INST-27 no retry on exit %i with %s", (exitCode, stderr) => {
   let attempts = 0;
-  setGitRunner(() => {
+  interceptTransport(() => {
     attempts++;
     return { exitCode, stdout: "", stderr };
   });
@@ -80,8 +74,8 @@ test("C-INST-27 fetch uses the cached clone's actual origin and working director
   makeGitRepo(cwd);
   runGit(["remote", "add", "origin", url], { cwd });
   const attempts: (readonly string[])[] = [];
-  const real = setGitRunner((args, options) => {
-    if (!args.includes("fetch")) return real(args, options);
+  interceptTransport((args, options) => {
+    expect(args).toContain("fetch");
     attempts.push(args);
     expect(options.cwd).toBe(cwd);
     expect(options.talksToRemote).toBe(true);
@@ -97,9 +91,9 @@ test("C-INST-27 fetch uses the cached clone's actual origin and working director
 // Exercise Git's real credential protocol without any network transport.
 // The first helper sees only "get", even when Git approves the retry.
 test("C-INST-27 remote lookup isolates the GitHub CLI helper from existing storage", () => {
-  const events = join(bin, "events");
+  const events = join(bin(), "events");
   writeFileSync(
-    join(bin, "gh"),
+    join(bin(), "gh"),
     [
       "#!/bin/sh",
       'echo "$@" >> "$EVENTS"',
@@ -108,7 +102,7 @@ test("C-INST-27 remote lookup isolates the GitHub CLI helper from existing stora
   );
   const lookup =
     "printf 'protocol=https\\nhost=github.com\\npath=acme/skills.git\\n\\n' | git credential fill";
-  const real = setGitRunner((args, options) => {
+  const real = interceptTransport((args, options) => {
     const index = args.indexOf("ls-remote");
     expect(args.slice(index)).toEqual(["ls-remote", "--", url, "HEAD"]);
     const result = real(
@@ -124,13 +118,11 @@ test("C-INST-27 remote lookup isolates the GitHub CLI helper from existing stora
       ],
       {
         ...options,
-        cwd: bin,
+        cwd: bin(),
         env: {
           ...options.env,
           EVENTS: events,
-          GIT_CONFIG_NOSYSTEM: "1",
-          GIT_CONFIG_GLOBAL: "/dev/null",
-          GIT_CONFIG_COUNT: "0",
+          ...isolatedConfig,
           GIT_ASKPASS: "/usr/bin/false",
         },
       },
@@ -144,3 +136,17 @@ test("C-INST-27 remote lookup isolates the GitHub CLI helper from existing stora
     "auth git-credential store",
   ]);
 });
+
+test.each(["https://mirror.example/", "https://ci-bot@github.com/", "git@github.com:"])(
+  "C-INST-27 respects the Git URL rewrite to %s",
+  (rewrite) => {
+    const calls: GitRunOptions[] = [];
+    interceptTransport((_, options) => {
+      calls.push(options);
+      return { exitCode: 128, stdout: "", stderr: missing };
+    }, rewrite);
+    expect(() => cloneRepo(url, bin())).toThrow();
+    expect(() => remoteCommitOf(url, null)).toThrow();
+    expect(calls.map((call) => call.env)).toEqual([undefined, undefined]);
+  },
+);

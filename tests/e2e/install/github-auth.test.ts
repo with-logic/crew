@@ -1,33 +1,29 @@
 /** GitHub HTTPS credentials and recovery through the CLI (§13, §17.1, C-INST-27). */
 
-import { afterEach, beforeEach, expect, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { runCli } from "../../../src/cli/main.ts";
-import { resetGitRunner, setGitRunner } from "../../../src/git/exec.ts";
 import { captureStreams, makeCrewHome } from "../../helpers/env.ts";
 import { makeSkillsRepo, makeTempDir } from "../../helpers/fixtures.ts";
 
-const url = "https://github.com/acme/skills.git";
-const missing =
-  "fatal: could not read Username for 'https://github.com': terminal prompts disabled";
-const originalPath = process.env["PATH"]!;
-let bin: string;
+import {
+  interceptTransport,
+  missingCredentials as missing,
+  githubUrl as url,
+  useGitHubFixture,
+} from "../../helpers/github-auth.ts";
 
-beforeEach(() => {
-  bin = makeTempDir();
-  writeFileSync(join(bin, "gh"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
-  process.env["PATH"] = `${bin}:${originalPath}`;
-});
-afterEach(() => {
-  resetGitRunner();
-  process.env["PATH"] = originalPath;
-});
+useGitHubFixture();
 
 function install(...flags: string[]) {
+  return installSource("@acme/skills", ...flags);
+}
+
+function installSource(ref: string, ...flags: string[]) {
   const home = makeCrewHome();
   const capture = captureStreams();
-  const code = runCli(["install", "@acme/skills", "--agent", "claude-code", ...flags], {
+  const code = runCli(["install", ref, "--agent", "claude-code", ...flags], {
     home,
     streams: capture.streams,
   });
@@ -37,7 +33,7 @@ function install(...flags: string[]) {
 test("C-INST-27 missing credentials retry the same clone once and keep the HTTPS source", () => {
   const local = makeSkillsRepo(["demo"]);
   const commands: (readonly string[])[] = [];
-  const real = setGitRunner((args, options) => {
+  const real = interceptTransport((args, options) => {
     if (!(args.includes("clone") && args.includes(url))) return real(args, options);
     commands.push(args);
     expect(options.talksToRemote).toBe(true);
@@ -72,7 +68,7 @@ test("C-INST-27 missing credentials retry the same clone once and keep the HTTPS
 test("C-INST-27 no gh gives an actionable human error without retrying", () => {
   process.env["PATH"] = makeTempDir();
   let attempts = 0;
-  setGitRunner(() => {
+  interceptTransport(() => {
     attempts++;
     return { exitCode: 128, stdout: "", stderr: missing };
   });
@@ -80,14 +76,15 @@ test("C-INST-27 no gh gives an actionable human error without retrying", () => {
   expect(attempts).toBe(1);
   expect(code).toBe(5);
   expect(err).toContain("source_unreachable");
-  expect(err).toContain("authenticate to github.com over HTTPS");
+  expect(err).toContain("Git has no HTTPS credentials for github.com");
+  expect(err).toContain("Install GitHub CLI");
   expect(err).toContain("gh auth setup-git --hostname github.com");
   expect(err).toContain("git@github.com:acme/skills.git");
 });
 
 test("C-INST-27 a failed retry retains the JSON contract and hides the prompt username", () => {
   let attempts = 0;
-  setGitRunner(() => {
+  interceptTransport(() => {
     attempts++;
     return {
       exitCode: 128,
@@ -102,14 +99,14 @@ test("C-INST-27 a failed retry retains the JSON contract and hides the prompt us
   expect(out + err).not.toContain("PRIVATE_USER");
   expect(JSON.parse(out).error).toEqual({
     name: "source_unreachable",
-    message: expect.stringContaining("authenticate to github.com over HTTPS"),
+    message: expect.stringContaining("Git has no HTTPS credentials for github.com"),
     details: { url },
   });
 });
 
 test("C-INST-27 a network failure on retry is reported as such", () => {
   let attempts = 0;
-  setGitRunner(() => ({
+  interceptTransport(() => ({
     exitCode: 128,
     stdout: "",
     stderr: ++attempts === 1 ? missing : "fatal: connection refused",
@@ -119,4 +116,37 @@ test("C-INST-27 a network failure on retry is reported as such", () => {
   expect(attempts).toBe(2);
   expect(err).toContain("connection refused");
   expect(err).not.toContain("gh auth");
+});
+
+test("C-INST-27 password-only URL credentials survive parsing without fallback or disclosure", () => {
+  const source = "https://:PRIVATE_FIXTURE@github.com/acme/skills.git";
+  let attempts = 0;
+  interceptTransport((args, options) => {
+    attempts++;
+    expect(args).toContain(source);
+    expect(options.env).toBeUndefined();
+    return { exitCode: 128, stdout: "", stderr: missing };
+  });
+  const { code, out, err } = installSource(source, "--verbose", "--json");
+  expect(code).toBe(5);
+  expect(attempts).toBe(1);
+  expect(out + err).not.toContain("PRIVATE_FIXTURE");
+});
+
+test.each([
+  [url, "acme/skills"],
+  [`${url}/extra`, "OWNER/REPO"],
+])("C-INST-27 rejected credentials get guidance with a safe SSH example for %s", (source, slug) => {
+  let attempts = 0;
+  interceptTransport(() => {
+    attempts++;
+    return { exitCode: 128, stdout: "", stderr: `fatal: Authentication failed for '${source}/'` };
+  });
+  const { code, err } = installSource(source);
+  expect(attempts).toBe(1);
+  expect(code).toBe(5);
+  expect(err).toContain("source_unreachable");
+  expect(err).toContain("GitHub rejected the HTTPS credentials");
+  expect(err).toContain("gh auth setup-git --hostname github.com");
+  expect(err).toContain(`git@github.com:${slug}.git`);
 });
