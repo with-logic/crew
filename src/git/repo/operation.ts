@@ -14,6 +14,7 @@ const GH_HELPER = [
   "credential.https://github.com.helper=!gh auth git-credential",
 ];
 
+const HTTPS_WITHOUT_USERINFO = /^https:\/\/[^/\s@]+\//i;
 const GITHUB_HTTPS = /^https:\/\/github\.com(?::443)?\//i;
 // Match Git's final diagnostic, including credential.useHttpPath and a
 // configured username. A refusal from the server is a different failure.
@@ -28,8 +29,11 @@ interface Operation {
   readonly failure: string;
 }
 
+// Require Git's fatal status as well as the diagnostic. A timeout can leave the same stderr.
+const GIT_FATAL_EXIT_CODE = 128;
+
 function missingCredentials(result: GitResult): boolean {
-  return result.exitCode === 128 && MISSING.test(result.stderr.trimEnd());
+  return result.exitCode === GIT_FATAL_EXIT_CODE && MISSING.test(result.stderr.trimEnd());
 }
 
 function authRemedy(url: string): string {
@@ -46,28 +50,31 @@ function authRemedy(url: string): string {
   );
 }
 
-/** Git expands insteadOf locally. Never override a route to another host or account. */
-function usesGitHubHttps(op: Operation): boolean {
-  if (!GITHUB_HTTPS.test(op.url)) return false;
-  // Fetch already passed the expanded URL from git remote get-url.
-  if (op.cwd !== undefined) return true;
-  const effective = runGit(["ls-remote", "--get-url", "--", op.url], { throwOnError: false });
-  return effective.exitCode === 0 && GITHUB_HTTPS.test(effective.stdout);
+/** Resolve HTTPS aliases locally before deciding which host will receive credentials. */
+function githubHttpsUrl(op: Operation): string | undefined {
+  if (!HTTPS_WITHOUT_USERINFO.test(op.url)) return undefined;
+  const effective =
+    op.cwd === undefined
+      ? runGit(["ls-remote", "--get-url", "--", op.url], { throwOnError: false })
+      : runGit(["remote", "get-url", "origin"], { cwd: op.cwd, throwOnError: false });
+  return effective.exitCode === 0 && GITHUB_HTTPS.test(effective.stdout)
+    ? effective.stdout.trimEnd()
+    : undefined;
 }
 
 /** Keep the source URL and the operation's existing error details on both attempts. */
 export function runRemote(args: readonly string[], op: Operation): GitResult {
-  const eligible = usesGitHubHttps(op);
+  const githubUrl = githubHttpsUrl(op);
   const options: GitRunOptions = {
     talksToRemote: true,
     throwOnError: false,
     ...(op.cwd === undefined ? {} : { cwd: op.cwd }),
     // Git localizes its diagnostics. Only these commands need a stable prompt failure.
-    ...(eligible ? { env: { GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" } } : {}),
+    ...(githubUrl ? { env: { GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" } } : {}),
   };
   let result = runGit(args, options);
   if (
-    eligible &&
+    githubUrl &&
     missingCredentials(result) &&
     Bun.which("gh", { PATH: process.env["PATH"] ?? "" })
   ) {
@@ -78,14 +85,14 @@ export function runRemote(args: readonly string[], op: Operation): GitResult {
 
   const stderr = result.stderr.trim();
   let authFailure: string | undefined;
-  if (eligible && missingCredentials(result))
+  if (githubUrl && missingCredentials(result))
     authFailure = "Git has no HTTPS credentials for github.com";
-  if (eligible && REJECTED.test(stderr))
+  if (githubUrl && REJECTED.test(stderr))
     authFailure = "GitHub rejected the HTTPS credentials for github.com";
   throw new CrewError(
     "source_unreachable",
     `${op.failure} — ${authFailure ?? displayText(stderr)}`,
     op.cwd === undefined ? { url: op.url } : { dest: op.cwd },
-    authFailure ? authRemedy(op.url) : undefined,
+    authFailure && githubUrl ? authRemedy(githubUrl) : undefined,
   );
 }

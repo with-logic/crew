@@ -1538,7 +1538,8 @@ as if the line had been typed by hand.
 - **Output.** Human output begins with a line naming the manifest and the
   references added, or saying they were already listed. The `--json` result
   is that of the bare install plus `saved`: the array of references added,
-  as written, empty when all were already listed.
+  empty when all were already listed. Both formats mask credentials in
+  the references (§8.2). The manifest keeps the references as written.
 
 **Removing from the manifest (`crew uninstall --save`).**
 `crew uninstall --save <ref>...` (and its alias `crew remove --save`) is the
@@ -1568,7 +1569,8 @@ is a manifest line.
 - **Output.** That of the bare install, with human output beginning with a
   line naming the manifest and the references removed, and `--json` carrying
   `unsaved`: the array of references removed. The skills removed are in
-  `removed`, as for any bare install.
+  `removed`, as for any bare install. Both formats mask credentials in
+  the references (§8.2).
 
 **Several manifests in one repository.** A repository may hold more than
 one project, each with its own `.crewrc` in its own directory. A bare install
@@ -3320,10 +3322,10 @@ The following are deliberately **not** specified. Implementations may choose fre
   `CREW_GIT_TIMEOUT_SECONDS` set to a positive number of seconds replaces
   the limit; any other value leaves the default.
 
-  **GitHub authentication.** For an HTTPS remote on `github.com` at
-  the default port with no URL userinfo (including after any git URL
-  rewrite), Homecrew lets git use its
-  configured credentials with terminal credential prompts disabled.
+  **GitHub authentication.** For HTTPS remotes, check the destination
+  after git applies any URL rewrite. If it is HTTPS on `github.com` at
+  the default port and neither URL includes userinfo, Homecrew lets git
+  use its configured credentials with terminal credential prompts disabled.
   This covers cloning, fetching and remote ref lookups, including the
   `@owner/repo` and `gh:owner/repo` shorthands. If git reports it could
   not prompt for missing GitHub credentials and GitHub CLI (`gh`) is on

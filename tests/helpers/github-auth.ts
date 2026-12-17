@@ -32,7 +32,10 @@ export function useGitHubFixture(): () => string {
 }
 
 // Exercise Git's real URL expansion, independent of the developer's insteadOf rules.
-export function interceptTransport(stub: GitRunner, rewrite?: string): GitRunner {
+export function interceptTransport(
+  stub: GitRunner,
+  rewrite?: { from: string; to: string },
+): GitRunner {
   const real = setGitRunner((args, options) => {
     if (options.talksToRemote) return stub(args, options);
     if (args[1] !== "--get-url" && args[1] !== "get-url") return real(args, options);
@@ -42,8 +45,8 @@ export function interceptTransport(stub: GitRunner, rewrite?: string): GitRunner
       ...(rewrite
         ? {
             GIT_CONFIG_COUNT: "1",
-            GIT_CONFIG_KEY_0: `url.${rewrite}.insteadOf`,
-            GIT_CONFIG_VALUE_0: "https://github.com/",
+            GIT_CONFIG_KEY_0: `url.${rewrite.to}.insteadOf`,
+            GIT_CONFIG_VALUE_0: rewrite.from,
           }
         : {}),
     };

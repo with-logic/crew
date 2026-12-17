@@ -87,12 +87,15 @@ export function fetchAndCheckout(dest: string): void {
  * reading the same shared clone.
  */
 export function fetchRefs(dest: string): void {
-  // Check the actual origin, including Git's URL rewrites. The shared
-  // clone may have been reconfigured since it was created.
-  const origin = runGit(["remote", "get-url", "origin"], { cwd: dest, throwOnError: false });
+  // Fetch uses the first configured URL. Check it before Git's rewrites
+  // so a rewrite cannot hide explicit credentials from the retry policy.
+  const origin = runGit(["config", "--get-all", "remote.origin.url"], {
+    cwd: dest,
+    throwOnError: false,
+  });
   // Follow moved tags and forget deleted tags (§10.1 step 3b).
   runRemote(["fetch", "--tags", "--force", "--prune", "--prune-tags", "origin"], {
-    url: origin.stdout.trimEnd(),
+    url: origin.stdout.split("\n", 1)[0]!,
     cwd: dest,
     failure: `git fetch failed for the clone at \`${dest}\``,
   });

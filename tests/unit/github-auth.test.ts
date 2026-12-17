@@ -3,6 +3,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { CrewError } from "../../src/core/errors.ts";
 import { type GitRunOptions, runGit } from "../../src/git/exec.ts";
 import { cloneRepo, fetchRefs } from "../../src/git/repo/index.ts";
 import { remoteCommitOf } from "../../src/git/repo/remote.ts";
@@ -17,6 +18,17 @@ import {
 } from "../helpers/github-auth.ts";
 
 const bin = useGitHubFixture();
+const unreachable = { code: "source_unreachable", exitCode: 5 };
+
+function failureOf(operation: () => unknown): CrewError {
+  try {
+    operation();
+  } catch (error) {
+    if (error instanceof CrewError) return error;
+    throw error;
+  }
+  throw new Error("Expected a CrewError");
+}
 
 test("C-INST-27 a public or authenticated repository succeeds on the first attempt", () => {
   let attempts = 0;
@@ -46,7 +58,7 @@ test.each([
     calls.push(options);
     return { exitCode: 128, stdout: "", stderr: missing };
   });
-  expect(() => remoteCommitOf(remote, null)).toThrow();
+  expect(failureOf(() => remoteCommitOf(remote, null))).toMatchObject(unreachable);
   expect(calls).toHaveLength(1);
   expect(calls[0]!.env).toBeUndefined();
 });
@@ -65,7 +77,7 @@ test.each([
     attempts++;
     return { exitCode, stdout: "", stderr };
   });
-  expect(() => remoteCommitOf(url, null)).toThrow();
+  expect(failureOf(() => remoteCommitOf(url, null))).toMatchObject(unreachable);
   expect(attempts).toBe(1);
 });
 
@@ -137,16 +149,47 @@ test("C-INST-27 remote lookup isolates the GitHub CLI helper from existing stora
   ]);
 });
 
-test.each(["https://mirror.example/", "https://ci-bot@github.com/", "git@github.com:"])(
-  "C-INST-27 respects the Git URL rewrite to %s",
-  (rewrite) => {
-    const calls: GitRunOptions[] = [];
-    interceptTransport((_, options) => {
-      calls.push(options);
+const github = "https://github.com/";
+test.each([
+  [github, "https://mirror.example/"],
+  [github, "https://ci-bot@github.com/"],
+  [github, "git@github.com:"],
+  ["https://ci-bot@mirror.example/", github],
+] as const)("C-INST-27 respects the Git URL rewrite from %s to %s", (from, to) => {
+  const source = url.replace(github, from);
+  const cwd = makeTempDir();
+  makeGitRepo(cwd);
+  runGit(["remote", "add", "origin", source], { cwd });
+  const calls: string[] = [];
+  interceptTransport(
+    (args, options) => {
+      calls.push(args[0]!);
+      expect(options.env).toBeUndefined();
       return { exitCode: 128, stdout: "", stderr: missing };
-    }, rewrite);
-    expect(() => cloneRepo(url, bin())).toThrow();
-    expect(() => remoteCommitOf(url, null)).toThrow();
-    expect(calls.map((call) => call.env)).toEqual([undefined, undefined]);
-  },
-);
+    },
+    { from, to },
+  );
+  expect(failureOf(() => cloneRepo(source, bin()))).toMatchObject(unreachable);
+  expect(failureOf(() => remoteCommitOf(source, null))).toMatchObject(unreachable);
+  expect(failureOf(() => fetchRefs(cwd))).toMatchObject(unreachable);
+  expect(calls).toEqual(["clone", "ls-remote", "fetch"]);
+});
+
+test("C-INST-27 a GitHub HTTPS alias retries clone and lookup without changing the source", () => {
+  const alias = "https://mirror.example/skills.git";
+  const calls: string[] = [];
+  interceptTransport(
+    (args, options) => {
+      expect(options.env?.["GIT_TERMINAL_PROMPT"]).toBe("0");
+      expect(args).toContain(alias);
+      calls.push(args[0]!);
+      return { exitCode: 128, stdout: "", stderr: missing };
+    },
+    { from: "https://mirror.example/", to: "https://github.com/acme/" },
+  );
+  const clone = failureOf(() => cloneRepo(alias, bin()));
+  expect(clone).toMatchObject(unreachable);
+  expect(clone.remedy).toContain("git@github.com:acme/skills.git");
+  expect(failureOf(() => remoteCommitOf(alias, null))).toMatchObject(unreachable);
+  expect(calls).toEqual(["clone", "-c", "ls-remote", "-c"]);
+});
