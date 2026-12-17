@@ -40,9 +40,22 @@ export function cloneRepo(url: string, dest: string, full: boolean = false): voi
  * Returns true if a clone was newly created, false if the existing
  * clone was reused.
  */
-export function ensureClone(url: string, dest: string): boolean {
+export function ensureClone(
+  url: string,
+  dest: string,
+  cloneFailures?: Map<string, CrewError>,
+): boolean {
   if (!exists(dest)) {
-    cloneRepo(url, dest);
+    // A later alias can migrate an old clone, so check the disk before reusing a failure.
+    const previous = cloneFailures?.get(dest);
+    if (previous) throw previous;
+    try {
+      cloneRepo(url, dest);
+    } catch (err) {
+      if (err instanceof CrewError && err.code === "source_unreachable" && err.remedy)
+        cloneFailures?.set(dest, err);
+      throw err;
+    }
     return true;
   }
   if (!isDirectory(`${dest}/.git`)) {

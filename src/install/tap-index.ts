@@ -55,11 +55,11 @@ export interface TapIndex {
 }
 
 /** Resolve a tap's on-disk root, materializing a git clone if needed. */
-export function tapRoot(tap: TapConfig, home: string, acquire = ensureClone): string {
+export function tapRoot(tap: TapConfig, home: string, discovery?: GitDiscoveryWarnings): string {
   if (tap.kind === "git") {
     migrateTapClone(tap, home);
     const tp = tapClonePath(tap, home);
-    acquire(tap.url, tp);
+    ensureClone(tap.url, tp, discovery?.cloneFailures);
     return tapRootDir(tp, tap);
   }
   return tap.path;
@@ -81,7 +81,7 @@ export function indexTap(
   rootOverride?: string,
   discovery?: GitDiscoveryWarnings,
 ): TapIndex {
-  const root = rootOverride ?? tapRoot(tap, home);
+  const root = rootOverride ?? tapRoot(tap, home, discovery);
   const skills = new Map<string, SkillLocation[]>();
   const namespaces = new Map<string, SkillLocation[]>();
   const skipped: RejectedTapSkill[] = [];

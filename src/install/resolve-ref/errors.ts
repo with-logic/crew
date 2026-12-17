@@ -28,13 +28,22 @@ export function twoSegmentMissError(
   first: string,
   second: string,
   ref: string | null = null,
+  failure?: CrewError,
 ): CrewError {
   const tail = ref === null ? "" : `@${ref}`;
+  const details = { first, second, ...(ref === null ? {} : { ref }) };
+  if (failure)
+    return new CrewError(
+      "invalid_ref",
+      `Couldn't check \`${first}/${second}${tail}\` in tap \`${first}\` — ${failure.message}`,
+      details,
+      failure.remedy,
+    );
   const suggestion = shellQuote(`@${first}/${second}${tail}`);
   return new CrewError(
     "invalid_ref",
     `\`${first}/${second}${tail}\` does not match any configured tap or namespace.\nNo tap or namespace named \`${first}\` has a skill named \`${second}\`.`,
-    { first, second, ...(ref === null ? {} : { ref }) },
+    details,
     `If you meant the GitHub repository ${first}/${second}, use \`${suggestion}\` instead. Otherwise run \`crew search ${second}\` to look for matching skills, or \`crew tap list\` to see your taps.`,
   );
 }

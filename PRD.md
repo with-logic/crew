@@ -3346,8 +3346,11 @@ The following are deliberately **not** specified. Implementations may choose fre
   report each failed tap on stderr with its code, message and any remedy.
   Explicit URL credentials, SSH and other hosts keep their existing git behavior. Search warnings
   for uncloned taps include the authentication diagnosis and remedy.
-  During one search, taps that share a missing clone share its authentication
-  failure and each get a warning.
+  During one search or bare-name install, scans of the same missing clone
+  share its authentication failure. Search still warns for each affected tap.
+  When authentication prevents reading a
+  named tap in `<tap>/<skill>`, still try the namespace match (§8.3).
+  On a final miss, keep `invalid_ref` and explain how to restore access.
 - `launchctl` on macOS (present on all supported macOS hosts).
 - `systemctl` with user-service support on Linux, only for `crew autoupdate`.
 

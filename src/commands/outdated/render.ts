@@ -16,12 +16,11 @@
 import type { TapReexpandRow } from "../../install/tap-reexpand/index.ts";
 import type { UpdateRow } from "../../install/update/types.ts";
 import { displayText } from "../../refs/display-url.ts";
-import { withRemedy } from "../../util/error-remedy.ts";
 import { columns, plural } from "../../util/format.ts";
 import { sanitizeLine } from "../../util/redact.ts";
 import type { Styler } from "../../util/term.ts";
 import type { TapRefreshRow } from "../tap/refresh.ts";
-import { displayField } from "../update/diagnostics.ts";
+import { displayField, tapRefreshWarning } from "../update/diagnostics.ts";
 import { projectTag } from "../update/location.ts";
 import { formatRowParts, groupAdditions, nameCell } from "../update/rows.ts";
 
@@ -65,11 +64,7 @@ export function renderOutdated(input: RenderOutdatedInput, style: Styler): strin
   for (const tr of input.tapRows) {
     if (tr.kind === "failed") {
       couldNotCheck = true;
-      const code = tr.error?.code ?? "unreachable";
-      lines.push(
-        `${style.symbol("warn")} couldn't refresh tap ${style.bold(displayField(tr.name))} ${style.dim(`(${code})`)}`,
-      );
-      if (tr.error.remedy) lines.push(style.dim(`  ${withRemedy(tr.error.message, tr.error)}`));
+      lines.push(...tapRefreshWarning(tr, style));
       lines.push(style.dim("  showing local data where available"));
     }
   }

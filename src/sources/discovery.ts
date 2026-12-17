@@ -1,10 +1,14 @@
-/** Caller-owned aggregate evidence for excluded Git discovery symlinks (§9 step 5). */
+/** Command-local Git discovery warnings and failed tap clones (§9 step 5, §17.1). */
+
+import type { CrewError } from "../core/errors.ts";
 
 const WARNING =
   "warning: Git skill discovery skipped symlink entries; link targets were not followed.";
 
-/** One command shares this boolean across its actual discovery scans. */
+/** All scans in one command share their discovery results. */
 export class GitDiscoveryWarnings {
+  /** A private tap may be scanned once per name and again for ambiguity. */
+  readonly cloneFailures = new Map<string, CrewError>();
   private skippedSymlink: boolean;
 
   constructor() {

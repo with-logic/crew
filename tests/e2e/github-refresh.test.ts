@@ -1,12 +1,14 @@
 /** GitHub auth hints survive shared tap refresh failures (§10.1, §16.3, §17.1). */
 
 import { expect, test } from "bun:test";
+import { join } from "node:path";
 import { runCli } from "../../src/cli/main.ts";
 import { readConfig, writeConfig } from "../../src/config/load.ts";
+import { legacyTapPath } from "../../src/core/paths.ts";
 import { repoClonePath } from "../../src/core/repo-path.ts";
 import { runGit } from "../../src/git/exec.ts";
 import { captureStreams, makeCrewHome } from "../helpers/env.ts";
-import { makeGitRepo, makeTempDir } from "../helpers/fixtures.ts";
+import { makeGitRepo, makeSkill, makeTempDir, skillFrontmatter } from "../helpers/fixtures.ts";
 import {
   githubUrl,
   interceptTransport,
@@ -116,7 +118,7 @@ test("C-INST-27 search shares one missing clone retry, with a warning for each t
 test.each([
   [Object.assign(new Error("permission denied"), { code: "EACCES" }), "EACCES"],
   [new Error("spawn failed"), "source_unreachable"],
-] as const)("C-TAP-26 tap refresh maps %s to %s without inventing a remedy", (error, code) => {
+] as const)("tap refresh maps %s to %s without inventing a remedy", (error, code) => {
   const home = makeCrewHome();
   configureAliases(home);
   interceptTransport(() => {
@@ -127,4 +129,62 @@ test.each([
   const rows = JSON.parse(capture.stdout()).rows;
   expect(rows[0].error).toEqual({ code, message: error.message });
   expect(rows[1].error).toEqual(rows[0].error);
+});
+
+test("C-TAP-29 search still reads an alias whose legacy clone becomes available", () => {
+  const home = makeCrewHome();
+  configureAliases(home);
+  const legacy = legacyTapPath("alias", home);
+  makeSkill(legacy, "another", skillFrontmatter({ name: "local-skill" }));
+  makeGitRepo(legacy);
+  const commands: string[] = [];
+  interceptTransport((args) => {
+    commands.push(args[0]!);
+    return { exitCode: 128, stdout: "", stderr: missingCredentials };
+  });
+  const capture = captureStreams();
+  expect(runCli(["search", "--json"], { home, streams: capture.streams })).toBe(0);
+  expect(commands).toEqual(["clone", "-c"]);
+  const { hits, warnings } = JSON.parse(capture.stdout());
+  expect(warnings).toHaveLength(1);
+  expect(warnings[0]).toContain("tap `creds`");
+  expect(hits).toMatchObject([{ tap: "alias", name: "local-skill" }]);
+});
+
+test.each([
+  [missingCredentials, "Git has no HTTPS credentials", "gh auth setup-git"],
+  ["fatal: Could not resolve host: github.com", "does not match", "@creds/demo"],
+] as const)("C-INST-27 a named tap miss retains guidance for %s", (stderr, message, remedy) => {
+  const home = makeCrewHome();
+  tapWithUrl(home, githubUrl);
+  interceptTransport(() => ({ exitCode: 128, stdout: "", stderr }));
+  const capture = captureStreams();
+  const code = runCli(["install", "creds/demo", "--dry-run"], { home, streams: capture.streams });
+  expect(code).toBe(4);
+  expect(capture.stderr()).toContain("invalid_ref");
+  expect(capture.stderr()).toContain(message);
+  expect(capture.stderr()).toContain(remedy);
+});
+
+test("C-INST-27 an unreadable named tap still permits a matching namespace", () => {
+  const home = makeCrewHome();
+  tapWithUrl(home, githubUrl);
+  const config = readConfig(home);
+  const path = makeTempDir();
+  makeSkill(join(path, "skills", "creds"), "demo", skillFrontmatter({ name: "demo" }));
+  writeConfig(
+    {
+      ...config,
+      taps: [
+        ...config.taps,
+        { name: "local", kind: "path", registered: true, path, url: "", subpath: "" },
+      ],
+    },
+    home,
+  );
+  interceptTransport(() => ({ exitCode: 128, stdout: "", stderr: missingCredentials }));
+  const capture = captureStreams();
+  const code = runCli(["install", "creds/demo", "--dry-run"], { home, streams: capture.streams });
+  expect(code).toBe(0);
+  expect(capture.stdout()).toContain("demo");
 });

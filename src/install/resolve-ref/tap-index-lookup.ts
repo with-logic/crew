@@ -7,6 +7,7 @@
  * than the shared clone's checked-out revision (§9 step 3).
  */
 
+import { CrewError } from "../../core/errors.ts";
 import type { TapConfig } from "../../core/types.ts";
 import type { GitDiscoveryWarnings } from "../../sources/discovery.ts";
 import { sourceRelativePath } from "../../sources/path.ts";
@@ -26,7 +27,7 @@ export function indexTapAt(
   roots: TapRoots,
   discovery?: GitDiscoveryWarnings,
 ): ReferenceTapIndex {
-  const root = roots[tap.name] ?? tapRoot(tap, home);
+  const root = roots[tap.name] ?? tapRoot(tap, home, discovery);
   const index = indexTap(tap, home, root, discovery);
   const skipped = index.skipped.map((skill): RejectedReferenceSkill => {
     const parts = sourceRelativePath(root, skill.path).split("/");
@@ -37,7 +38,7 @@ export function indexTapAt(
 }
 
 /**
- * Index `tap`, or null when it can't be read. A tap that fails to
+ * Keep a failed lookup for the final diagnostic (§17.1). A tap that fails to
  * materialize must not abort resolution across the other taps — the
  * caller is searching for a name and an unreadable tap simply cannot
  * contribute a candidate.
@@ -47,11 +48,13 @@ export function safeIndex(
   home: string,
   roots: TapRoots,
   discovery?: GitDiscoveryWarnings,
-): ReferenceTapIndex | null {
+): { index: ReferenceTapIndex | null; failure?: CrewError } {
   try {
-    return indexTapAt(tap, home, roots, discovery);
-  } catch {
-    return null;
+    return { index: indexTapAt(tap, home, roots, discovery) };
+  } catch (err) {
+    if (err instanceof CrewError && err.code === "source_unreachable" && err.remedy)
+      return { index: null, failure: err };
+    return { index: null };
   }
 }
 

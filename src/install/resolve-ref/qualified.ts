@@ -69,7 +69,8 @@ export function resolveTwoSegment(
   const first = source.tap!;
   const second = source.name;
   const tap = config.taps.find((t) => t.name === first);
-  const tapIndex = tap ? safeIndex(tap, home, roots, discovery) : null;
+  const named = tap ? safeIndex(tap, home, roots, discovery) : null;
+  const tapIndex = named?.index;
   const asTapSkill = tap && tapIndex ? lookupInIndex(tap, tapIndex, second) : null;
   const rejected: RejectedReferenceSkill[] = [];
   if (tap && tapIndex) {
@@ -81,7 +82,7 @@ export function resolveTwoSegment(
   const nsCandidates: NonTapNameCandidate[] = [];
   for (const t of config.taps) {
     if (t === tap) continue;
-    const idx = safeIndex(t, home, roots, discovery);
+    const { index: idx } = safeIndex(t, home, roots, discovery);
     if (!idx) continue;
     for (const skill of idx.skipped) {
       if (skill.namespace === first) rejected.push({ ...skill, tap: t.name });
@@ -106,5 +107,8 @@ export function resolveTwoSegment(
       `\`${first}/${second}\` is a namespaced skill in multiple taps`,
     );
   }
-  throw withRejectedManifests(twoSegmentMissError(first, second, source.ref), rejected);
+  throw withRejectedManifests(
+    twoSegmentMissError(first, second, source.ref, named?.failure),
+    rejected,
+  );
 }
