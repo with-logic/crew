@@ -17,7 +17,8 @@ export function tapRefreshWarning(
   const lines = [
     `${style.symbol("warn")} couldn't refresh tap ${style.bold(displayField(name))} ${style.dim(`(${error.code})`)}`,
   ];
-  if (error.remedy) lines.push(style.dim(`  ${withRemedy(error.message, error)}`));
+  const detail = withRemedy(error.message, error);
+  if (detail) lines.push(style.dim(`  ${detail}`));
   return lines;
 }
 

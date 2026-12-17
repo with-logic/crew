@@ -2355,6 +2355,10 @@ appended to the same log when the platform scheduler supports it.
 
 #### macOS launchd backend
 
+On macOS, scheduled updates can also find GitHub CLI at the standard
+Homebrew locations when it is absent from launchd's PATH (§17.1).
+This applies to existing agents without rewriting their plist.
+
 **The launchd plist MUST be written to `~/Library/LaunchAgents/sh.crew.autoupdate.plist`** with the following minimum shape:
 
 ```xml
@@ -3342,8 +3346,12 @@ The following are deliberately **not** specified. Implementations may choose fre
   use its configured credentials with terminal credential prompts disabled.
   This covers cloning, fetching and remote ref lookups, including the
   `@owner/repo` and `gh:owner/repo` shorthands. If git reports it could
-  not prompt for missing GitHub credentials and GitHub CLI (`gh`) is on
-  PATH, retry the same operation once. Use only `gh auth git-credential`
+  not prompt for missing GitHub credentials and GitHub CLI (`gh`) is
+  available, retry the same operation once. Look for `gh` on PATH first.
+  For scheduled macOS updates only, also check `/opt/homebrew/bin/gh`
+  and `/usr/local/bin/gh` in that order. Only use an executable there
+  owned by the current user or root and not writable by group or others.
+  Leave PATH unchanged. Use only `gh auth git-credential`
   as the git credential helper for HTTPS on github.com for that attempt.
   Each git invocation has the deadline above. Never obtain a token in
   Homecrew, change persistent git settings or change the source URL.
@@ -3354,8 +3362,9 @@ The following are deliberately **not** specified. Implementations may choose fre
   HTTPS credentials, identify the authentication problem and offer GitHub
   CLI and SSH guidance in the human error's Next step (§13). Tap refresh
   failures carry explicit remedies as in §10.1, including repeated rows
-  for the same repository. Display them with the failure in human tap
-  update, update and outdated diagnostics. With `crew tap update --quiet`,
+  for the same repository. Human tap update, update and outdated
+  diagnostics show the redacted failure message even without a remedy.
+  Append the remedy when present. With `crew tap update --quiet`,
   report each failed tap on stderr with its code, message and any remedy.
   Explicit URL credentials, SSH and other hosts keep their existing git behavior.
   If explicit credentials are incomplete or rejected, explain how to
@@ -3532,7 +3541,7 @@ Implementations and test suites refer to criteria by ID.
 | C-INST-28 | §17.1 | Determine the HTTPS destination after git URL rewrites. Explicit credentials, SSH, other hosts, nondefault GitHub ports and unrelated failures get no fallback. |
 | C-INST-29 | §17.1, §13 | Missing and rejected GitHub HTTPS credentials have distinct diagnostics with GitHub CLI and SSH guidance, including incomplete or rejected explicit credentials. Keep the final failure and redact secrets. |
 | C-INST-30 | §9.2, §17.1 | Under `--latest`, lines naming the same repository and ref share the lookup and any retry within one command. |
-| C-INST-31 | §16.3, §16.6, §17.1 | Tap refresh failures and search warnings retain authentication guidance for each affected tap. |
+| C-INST-31 | §16.3, §16.6, §17.1 | Tap refresh failures and search warnings retain authentication guidance for each affected tap. Human refresh output shows the redacted error even when no remedy is available. |
 | C-INST-32 | §8.3, §17.1 | Within one command, share authentication failures for a missing clone or a failed fetch of the same repository, checking each revision locally first. An inaccessible tap does not hide a healthy match, and a final bare-name or two-segment miss reports the access problem. |
 
 #### C-NS: Namespaces (§8.3, §9 step 5)
@@ -3814,6 +3823,7 @@ Implementations and test suites refer to criteria by ID.
 | C-AUTO-09 | §10.2 | On macOS, `crew autoupdate enable` writes an attribution bundle at `~/.crew/Homecrew.app/Contents/Info.plist` with `CFBundleIdentifier = sh.crew.autoupdater` and `CFBundleDisplayName = "Homecrew Skill Autoupdate"`. |
 | C-AUTO-10 | §10.2 | On macOS, the plist carries an `AssociatedBundleIdentifiers` array containing `sh.crew.autoupdater`. |
 | C-AUTO-11 | §10.2 | `crew autoupdate enable --dry-run` and `disable --dry-run` name the scheduler files they would touch, invoke no scheduler, and leave config and scheduler files unchanged. |
+| C-AUTO-12 | §10.2, §17.1 | Only scheduled macOS updates may use a Homebrew GitHub CLI outside PATH, subject to §17.1. The job’s PATH stays unchanged. |
 
 #### C-SELF: Self-update (§10.3, §10.4)
 

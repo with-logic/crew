@@ -108,8 +108,8 @@ function detailFor(r: TapRefreshRow, style: Styler): string {
   if (r.kind === "refreshed" || r.kind === "pending") return style.dim(r.url);
   if (r.kind === "skipped") return style.dim(r.reason);
   r satisfies Extract<TapRefreshRow, { kind: "failed" }>;
-  const detail = r.error.remedy ? ` — ${withRemedy(r.error.message, r.error)}` : "";
-  return style.red(r.error.code) + detail;
+  const detail = withRemedy(r.error.message, r.error);
+  return style.red(r.error.code) + (detail ? ` — ${detail}` : "");
 }
 
 function formatTapTotals(

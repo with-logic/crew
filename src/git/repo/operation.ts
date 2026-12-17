@@ -5,15 +5,7 @@ import { displayText } from "../../refs/display-url.ts";
 import { progress } from "../../util/progress.ts";
 import type { NotAPromise } from "../../util/synchronous.ts";
 import { type GitResult, type GitRunOptions, runGit } from "../exec.ts";
-
-// Reset the helper list for this host on the retry only. Appending gh would
-// also send its credential to the original helpers for storage on success.
-const GH_HELPER = [
-  "-c",
-  "credential.https://github.com.helper=",
-  "-c",
-  "credential.https://github.com.helper=!gh auth git-credential",
-];
+import { githubCredentialHelper } from "./github-helper.ts";
 
 const HTTPS_WITHOUT_USERINFO = /^https:\/\/[^/\s@]+\//i;
 const GITHUB_HTTPS = /^https:\/\/(?:[^/\s?#]*@)?github\.com(?::443)?\//i;
@@ -25,16 +17,21 @@ const REJECTED =
   /(?:^|\n)fatal: Authentication failed for 'https:\/\/(?:[^/'\n]*@)?github\.com(?::443)?\/[^'\n]*'$/i;
 
 /** A ref lookup and clone can share Git's URL expansion within a synchronous command. */
-let githubUrlCache: Map<string, string | null> | undefined;
+interface GitHubCommand {
+  readonly urlCache: Map<string, string | null>;
+  readonly scheduledUpdate: boolean;
+}
 
-/** Nested CLI invocations get their own URL rewrites and restore the caller's cache. */
-export function withGitHubUrlCache<T>(work: () => NotAPromise<T>): T {
-  const outer = githubUrlCache;
-  githubUrlCache = new Map();
+let activeCommand: GitHubCommand | undefined;
+
+/** Keep URL lookups and scheduled-update permissions local to this command, including nested runs. */
+export function withGitHubUrlCache<T>(work: () => NotAPromise<T>, scheduledUpdate = false): T {
+  const outer = activeCommand;
+  activeCommand = { urlCache: new Map(), scheduledUpdate };
   try {
     return work();
   } finally {
-    githubUrlCache = outer;
+    activeCommand = outer;
   }
 }
 
@@ -96,7 +93,7 @@ function authRemedy(url: string, explicitCredentials: boolean): string {
 function githubHttpsUrl(op: Operation): string | null {
   if (!/^https:\/\//i.test(op.url)) return null;
   // Fetch uses a clone-specific origin and config. Resolve it in that clone every time.
-  const cache = op.cwd === undefined ? githubUrlCache : undefined;
+  const cache = op.cwd === undefined ? activeCommand?.urlCache : undefined;
   const cached = cache?.get(op.url);
   if (cached !== undefined) return cached;
   const effective =
@@ -128,13 +125,15 @@ export function runRemote(args: readonly string[], op: Operation): GitResult {
       : {}),
   };
   let result = runGit(args, options);
-  const shouldRetryWithGh =
-    eligible &&
-    missingCredentials(result) &&
-    Bun.which("gh", { PATH: process.env["PATH"] ?? "" }) !== null;
-  if (shouldRetryWithGh) {
+  const helper =
+    eligible && missingCredentials(result)
+      ? githubCredentialHelper(activeCommand?.scheduledUpdate ?? false)
+      : null;
+  if (helper) {
     progress("Git has no HTTPS credentials for github.com. Retrying with GitHub CLI.");
-    result = runGit([...GH_HELPER, ...args], options);
+    // Reset the helper list for this host or existing helpers could store the fallback credential.
+    const key = "credential.https://github.com.helper=";
+    result = runGit(["-c", key, "-c", key + helper, ...args], options);
   }
   if (result.exitCode === 0) return result;
 

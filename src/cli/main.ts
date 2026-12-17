@@ -114,9 +114,14 @@ function runCliWithHome(
     parsed.flags.verbose ? (line) => streams.stderr(`crew: ${line}\n`) : null,
   );
 
+  const canonical = canonicalCommand(parsed.command);
+  const scheduledUpdate = canonical === "update" && process.env["CREW_AUTOUPDATE_LOG"] === "1";
   let exitCode: number;
   try {
-    const output = withGitHubUrlCache(() => withGistDiscovery(() => dispatch(parsed.command, ctx)));
+    const output = withGitHubUrlCache(
+      () => withGistDiscovery(() => dispatch(parsed.command, ctx)),
+      scheduledUpdate,
+    );
     writeSuccess(output, parsed.flags.json, parsed.flags.quiet, streams);
     exitCode = output.exitCode;
   } catch (err) {
@@ -144,8 +149,7 @@ function runCliWithHome(
   // §10.2: scheduled updates append one status line before exit. Keeping
   // this at the CLI boundary covers both normal `update` exits and crashes.
   // Keyed off the canonical command so `crew upgrade` logs identically.
-  const canonical = canonicalCommand(parsed.command);
-  if (canonical === "update" && process.env["CREW_AUTOUPDATE_LOG"] === "1") {
+  if (scheduledUpdate) {
     streams.stderr(`crew-autoupdate ${nowIso()} exit=${exitCode}\n`);
   }
 
