@@ -8,6 +8,7 @@
 import type { Config, TapConfig, TapSource } from "../../../core/types.ts";
 import { parseRef } from "../../../refs/parse.ts";
 import { withAcquiredTap } from "../../../sources/acquire/index.ts";
+import { discoverySources } from "../../../sources/acquire/revision.ts";
 import type { GitDiscoveryState } from "../../../sources/discovery.ts";
 import type { SkippedSkill } from "../../../sources/expand.ts";
 import { findSiblingDep } from "../../dep-resolution/index.ts";
@@ -111,19 +112,24 @@ export function enqueueDep(
   const attrib = attributeRef(source, config);
   requireTap(attrib.tap);
   const requestedRef = sourceRequestedRef(source);
-  const expansion = withAcquiredTap(attrib.tap, requestedRef, home, (acquired) =>
-    expandSkillsAsItems(
-      acquired.rootDir,
-      attrib.tap,
-      "",
-      acquired.resolvedSha,
-      requestedRef,
-      acquired.pinned,
-      false,
-      false,
-      home,
-      discovery,
-    ),
+  const expansion = withAcquiredTap(
+    attrib.tap,
+    requestedRef,
+    home,
+    (acquired) =>
+      expandSkillsAsItems(
+        acquired.rootDir,
+        attrib.tap,
+        "",
+        acquired.resolvedSha,
+        requestedRef,
+        acquired.pinned,
+        false,
+        false,
+        home,
+        discovery,
+      ),
+    discoverySources(home, discovery),
   );
   return { items: expansion.items, config: attrib.config, skipped: expansion.skipped };
 }

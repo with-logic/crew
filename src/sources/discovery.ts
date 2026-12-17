@@ -5,7 +5,7 @@ import type { GitHubAuthError } from "../git/repo/operation.ts";
 const WARNING =
   "warning: Git skill discovery skipped symlink entries; link targets were not followed.";
 
-/** All scans in one command share their discovery results. */
+/** Scans sharing this state reuse authentication failures and report a single symlink warning. */
 export class GitDiscoveryState {
   /** A private tap may be scanned once per name and again for ambiguity. */
   readonly cloneAuthFailures = new Map<string, GitHubAuthError>();

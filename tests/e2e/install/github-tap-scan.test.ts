@@ -162,7 +162,11 @@ test("C-INST-32 an unknown --tap name at a revision needs no login advice", () =
   expect(capture.stderr()).not.toContain("gh auth");
 });
 
-test("C-INST-32 a pinned dependency reuses the failed clone from bare-name discovery", () => {
+test.each([
+  ["pinned dependency", "creds/tools/demo@v1"],
+  ["Git dependency", "@acme/skills//demo"],
+  ["Git root", null],
+] as const)("C-INST-32 a %s reuses a failed discovery clone", (_, dep) => {
   const home = makeCrewHome();
   tapWithUrl(home, githubUrl);
   const config = readConfig(home);
@@ -170,12 +174,14 @@ test("C-INST-32 a pinned dependency reuses the failed clone from bare-name disco
   makeSkill(
     path,
     "alpha",
-    skillFrontmatter({ name: "alpha", dependencies: ["creds/tools/demo@v1"] }),
+    skillFrontmatter({ name: "alpha", dependencies: dep ? [JSON.stringify(dep)] : [] }),
   );
   writeConfig({ ...config, taps: [...config.taps, pathTap(path)] }, home);
   const attempts = recordMissingCredentials();
   const capture = captureStreams();
-  const code = runCli(["install", "alpha", "--dry-run"], { home, streams: capture.streams });
+  const args = ["install", "alpha", "--dry-run"];
+  if (!dep) args.push("@acme/skills//demo");
+  const code = runCli(args, { home, streams: capture.streams });
   expect(code).toBe(5);
   expect(attempts).toEqual(["clone", "-c"]);
 });

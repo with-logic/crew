@@ -83,7 +83,7 @@ test.each([
   "gh:acme/skills//docs with spaces#access_token=secret//path",
   `@acme/skills@${"a".repeat(40)}//#team/python`,
   `@acme/skills@${"a".repeat(40)}//team/#python`,
-])("C-RC-38 an older pin cannot widen the installed subpath of %s", (ref) => {
+])("C-RC-09 rejects an ambiguous shorthand %s before installation", (ref) => {
   const project = makeProject([ref]);
   const lock = serializeLock(new Map(ref.includes("a".repeat(40)) ? [] : [[ref, "a".repeat(40)]]));
   writeFileSync(lockFile(project), lock);
