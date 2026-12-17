@@ -8,7 +8,7 @@
 import type { Config, TapConfig, TapSource } from "../../../core/types.ts";
 import { parseRef } from "../../../refs/parse.ts";
 import { withAcquiredTap } from "../../../sources/acquire/index.ts";
-import { discoverySources } from "../../../sources/acquire/revision.ts";
+import { revisionResolverForDiscovery } from "../../../sources/acquire/revision.ts";
 import type { GitDiscoveryState } from "../../../sources/discovery.ts";
 import type { SkippedSkill } from "../../../sources/expand.ts";
 import { findSiblingDep } from "../../dep-resolution/index.ts";
@@ -129,7 +129,7 @@ export function enqueueDep(
         home,
         discovery,
       ),
-    discoverySources(home, discovery),
+    revisionResolverForDiscovery(home, discovery),
   );
   return { items: expansion.items, config: attrib.config, skipped: expansion.skipped };
 }

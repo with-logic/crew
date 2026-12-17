@@ -48,27 +48,29 @@ export interface LockedPlanInput {
 }
 
 export function planLockedUpdate(input: LockedPlanInput): UpdatePlan {
-  const tapRows = refreshTaps(input.taps, input.home);
-  const prepared = prepareUpdateSources(input);
+  const discovery = new GitDiscoveryState();
+  const tapRows = refreshTaps(input.taps, input.home, discovery);
+  const prepared = prepareUpdateSources(input, discovery);
   const { bases, missingProjectRoots } = updateTargetBatch(input);
   // §14: previews share decision logic but read an unlocked, non-snapshot-consistent inventory.
-  if (input.dryRun) return runTargetBatch(input, tapRows, undefined, missingProjectRoots, prepared);
+  if (input.dryRun)
+    return runTargetBatch(input, tapRows, discovery, undefined, missingProjectRoots, prepared);
   // §14: source clone locks are already held; acquisition stays outside per-entry catches.
   return withTargetLocks(bases, (failures) =>
-    runTargetBatch(input, tapRows, failures, missingProjectRoots, prepared),
+    runTargetBatch(input, tapRows, discovery, failures, missingProjectRoots, prepared),
   );
 }
 
 function runTargetBatch(
   input: LockedPlanInput,
   tapRows: readonly TapRefreshRow[],
+  discovery: GitDiscoveryState,
   baseFailures?: TargetBaseFailures,
   missingProjectRoots?: ReadonlySet<string>,
   prepared?: GitRevisionResolver,
 ): UpdatePlan {
   const { ctx, config, home, dryRun, transitiveSources, subjects, initialSelected } = input;
   const rows: UpdateRow[] = [];
-  const discovery = new GitDiscoveryState();
   const tapReexpandRows: TapReexpandRow[] = [];
   let hardFailure = false;
   let current = input.state;

@@ -27,9 +27,8 @@ export function resolveRefFetchingIfNeeded(
     return resolveRef(clonePath, ref);
   } catch (err) {
     if (!(err instanceof CrewError && err.code === "ref_not_found")) throw err;
-    shareAuthFailure(fetchAuthFailures, JSON.stringify([clonePath, ref]), () =>
-      fetchRefs(clonePath),
-    );
+    // A fetch covers the whole repository. Only reuse its failure after the local lookup.
+    shareAuthFailure(fetchAuthFailures, clonePath, () => fetchRefs(clonePath));
     return resolveRef(clonePath, ref);
   }
 }

@@ -6,7 +6,7 @@
 import type { Config, TapSource } from "../../core/types.ts";
 import { withTapsAtRef } from "../../sources/acquire/at-ref.ts";
 import { type AcquiredTap, withAcquiredTap } from "../../sources/acquire/index.ts";
-import { discoverySources } from "../../sources/acquire/revision.ts";
+import { revisionResolverForDiscovery } from "../../sources/acquire/revision.ts";
 import type { GitDiscoveryState } from "../../sources/discovery.ts";
 import type { TapRootResolution } from "./types.ts";
 
@@ -27,7 +27,7 @@ export function withResolutionRoots<T>(
       ref,
       home,
       (acquired) => fn(config, { paths: { [named.name]: acquired.rootDir } }, acquired),
-      discoverySources(home, discovery),
+      revisionResolverForDiscovery(home, discovery),
     );
   }
   return withTapsAtRef(

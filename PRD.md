@@ -3358,14 +3358,14 @@ The following are deliberately **not** specified. Implementations may choose fre
   update, update and outdated diagnostics. With `crew tap update --quiet`,
   report each failed tap on stderr with its code, message and any remedy.
   Explicit URL credentials, SSH and other hosts keep their existing git behavior.
-  For rejected explicit credentials, explain that the URL or rewrite
-  must be corrected before the GitHub CLI login can be used.
-  Search warnings
-  for uncloned taps include the authentication diagnosis and remedy.
-  During one search or bare-name install, scans of the same missing clone
-  share its authentication failure. If a clone exists, first check for
-  the requested revision locally and share a failed authentication for
-  that clone and revision during discovery. Search still warns for each affected tap.
+  If explicit credentials are incomplete or rejected, explain how to
+  correct the URL or rewrite. Configuring Git to use GitHub CLI is optional.
+  Search warnings for uncloned taps include the diagnosis and remedy.
+  Within a command, share a failed authentication for the same missing
+  clone. If a clone exists, check each requested revision locally first.
+  A fetch covers the repository, so reuse its authentication failure
+  across missing revisions, including after an update or outdated refresh.
+  Search still warns for each affected tap.
   When authentication prevents reading a configured tap, still try
   the other taps and namespaces (§8.3). On a final bare-name or
   two-segment miss, keep `invalid_ref`, name the taps that could not
@@ -3530,10 +3530,10 @@ Implementations and test suites refer to criteria by ID.
 | C-INST-26 | §17.1, §13 | A `git` command that talks to a remote (clone, fetch, or asking a remote about a ref) and is still running at the deadline (600 seconds, or `CREW_GIT_TIMEOUT_SECONDS` seconds when that is a positive number) is stopped. `crew install` of a git source whose clone stalls past the deadline fails with `source_unreachable`, exit 5, with a message saying git did not finish within the limit, and installs nothing. |
 | C-INST-27 | §17.1 | An eligible GitHub HTTPS clone, fetch or remote lookup first uses git without terminal credential prompts. Only missing credentials with `gh` available trigger one retry using only the GitHub CLI helper, without changing Git settings or source identity. |
 | C-INST-28 | §17.1 | Determine the HTTPS destination after git URL rewrites. Explicit credentials, SSH, other hosts, nondefault GitHub ports and unrelated failures get no fallback. |
-| C-INST-29 | §17.1, §13 | Missing and rejected GitHub HTTPS credentials have distinct diagnostics with GitHub CLI and SSH guidance, including rejected explicit credentials. Keep the final failure and redact secrets. |
+| C-INST-29 | §17.1, §13 | Missing and rejected GitHub HTTPS credentials have distinct diagnostics with GitHub CLI and SSH guidance, including incomplete or rejected explicit credentials. Keep the final failure and redact secrets. |
 | C-INST-30 | §9.2, §17.1 | Under `--latest`, lines naming the same repository and ref share the lookup and any retry within one command. |
 | C-INST-31 | §16.3, §16.6, §17.1 | Tap refresh failures and search warnings retain authentication guidance for each affected tap. |
-| C-INST-32 | §8.3, §17.1 | Scans during a single search or bare-name install share authentication failures for a missing clone or a fetch of the same missing revision. An inaccessible tap does not hide a healthy match, and a final bare-name or two-segment miss reports the access problem. |
+| C-INST-32 | §8.3, §17.1 | Within one command, share authentication failures for a missing clone or a failed fetch of the same repository, checking each revision locally first. An inaccessible tap does not hide a healthy match, and a final bare-name or two-segment miss reports the access problem. |
 
 #### C-NS: Namespaces (§8.3, §9 step 5)
 

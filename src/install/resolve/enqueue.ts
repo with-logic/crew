@@ -9,7 +9,7 @@
 import { join } from "node:path";
 import type { Config, SkillMetadata, TapConfig } from "../../core/types.ts";
 import { type AcquiredTap, withAcquiredTap } from "../../sources/acquire/index.ts";
-import { discoverySources } from "../../sources/acquire/revision.ts";
+import { revisionResolverForDiscovery } from "../../sources/acquire/revision.ts";
 import type { GitDiscoveryState } from "../../sources/discovery.ts";
 import type { SkippedSkill } from "../../sources/expand.ts";
 import type { StoredSkill } from "../../sources/store.ts";
@@ -86,7 +86,7 @@ export function enqueueTapRef(
             home,
             discovery,
           ),
-        discoverySources(home, discovery),
+        revisionResolverForDiscovery(home, discovery),
       );
       return { items: expansion.items, config, skipped: expansion.skipped };
     }

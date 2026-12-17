@@ -12,7 +12,7 @@
 import { dirname, relative, sep } from "node:path";
 import { CrewError } from "../core/errors.ts";
 import type { GitSource, PathSource } from "../core/types.ts";
-import { parseRef, stripShorthandSuffix } from "../refs/parse.ts";
+import { parseRef, stripShorthandQueryAndFragment } from "../refs/parse.ts";
 import { referenceOn } from "./line.ts";
 
 /** The file name crew looks for at a project root. */
@@ -63,7 +63,7 @@ export function parseManifest({ text, file }: ManifestInput): readonly ManifestE
     const ref = referenceOn(rawLine);
     if (ref === null) continue;
     const line = index + 1;
-    const shown = stripShorthandSuffix(ref);
+    const shown = stripShorthandQueryAndFragment(ref);
     const reject = (reason: string): never => {
       throw manifestInvalid({ file, line, ref: shown }, reason);
     };

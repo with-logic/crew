@@ -135,6 +135,7 @@ test("C-INST-28 password-only URL credentials survive parsing without fallback o
   expect(code).toBe(5);
   expect(attempts).toBe(1);
   expect(out + err).not.toContain("PRIVATE_FIXTURE");
+  expect(JSON.parse(out).error.message).toContain("Git has no HTTPS credentials");
 });
 
 test.each([

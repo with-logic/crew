@@ -24,11 +24,12 @@ test("C-INST-30 --latest retries a shared ref once in a single project", () => {
   const refs = ["@acme/skills//alpha", "@acme/skills//beta"];
   const project = makeProject(refs);
   const local = makeSkillRepo(["alpha", "beta"]);
-  const attempts: string[] = [];
+  const attempts: (readonly string[])[] = [];
   const real = interceptTransport((args, options) => {
     let command = args;
     if (args.includes("ls-remote")) {
-      attempts.push(args[0]!);
+      expect(options.talksToRemote).toBe(true);
+      attempts.push(args);
       if (args[0] !== "-c") return { exitCode: 128, stdout: "", stderr: missingCredentials };
       command = args.slice(args.indexOf("ls-remote"));
     }
@@ -47,7 +48,10 @@ test("C-INST-30 --latest retries a shared ref once in a single project", () => {
     const latest = commitAll(dirOf(local), "publish v2");
     attempts.length = 0;
     expect(crew(home, project, ["install", "--latest"]).code).toBe(0);
-    expect(attempts).toEqual(["ls-remote", "-c"]);
+    expect(attempts).toHaveLength(2);
+    expect(attempts[0]![0]).toBe("ls-remote");
+    expect(attempts[1]![0]).toBe("-c");
+    expect(attempts[1]!.slice(4)).toEqual([...attempts[0]!]);
     const after = readFileSync(lockFile(project), "utf8");
     for (const ref of refs) expect(after).toContain(`${latest} ${ref}`);
   } finally {

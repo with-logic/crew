@@ -25,7 +25,7 @@ test.each([
   ["@v1", "@v1", "fetch"],
   ["@v1", "@v2", "fetch"],
 ] as const)(
-  "C-INST-32 %s and %s share failed clones by destination and fetches by revision (%s)",
+  "C-INST-32 %s and %s share one authentication failure per repository (%s)",
   (ref, otherRef, operation) => {
     const home = makeCrewHome();
     tapWithUrl(home, githubUrl);
@@ -54,11 +54,7 @@ test.each([
       expect(code).toBe(0);
       expect(capture.stdout()).toContain("alpha");
       expect(capture.stdout()).toContain("beta");
-      expect(attempts.splice(0)).toEqual(
-        operation === "clone" || ref === otherRef
-          ? [operation, "-c"]
-          : [operation, "-c", operation, "-c"],
-      );
+      expect(attempts.splice(0)).toEqual([operation, "-c"]);
     }
   },
 );

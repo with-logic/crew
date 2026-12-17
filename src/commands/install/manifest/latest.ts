@@ -19,6 +19,7 @@ import {
   type Manifest,
   needsLockEntry,
 } from "../../../manifest/index.ts";
+import type { NotAPromise } from "../../../util/synchronous.ts";
 import type { CommandContext } from "../../types.ts";
 
 /** True when the run asked for `--latest`. */
@@ -55,9 +56,6 @@ export function hasAgentToInstallInto(config: Config, ctx: CommandContext): bool
 
 /** Remote lookups for the active command. Outside a command, ask the remote every time. */
 let lookups: Map<string, string | null> | null = null;
-
-/** Work must finish its lookups before returning. */
-type NotAPromise<T> = T extends PromiseLike<unknown> ? never : T;
 
 /**
  * Share one result per repository and ref across all projects in a command.

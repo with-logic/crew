@@ -3,6 +3,7 @@
 import { CrewError } from "../../core/errors.ts";
 import { displayText } from "../../refs/display-url.ts";
 import { progress } from "../../util/progress.ts";
+import type { NotAPromise } from "../../util/synchronous.ts";
 import { type GitResult, type GitRunOptions, runGit } from "../exec.ts";
 
 // Reset the helper list for this host on the retry only. Appending gh would
@@ -27,7 +28,7 @@ const REJECTED =
 let githubUrlCache: Map<string, string | null> | undefined;
 
 /** Nested CLI invocations get their own URL rewrites and restore the caller's cache. */
-export function withGitHubUrlCache<T>(work: () => T): T {
+export function withGitHubUrlCache<T>(work: () => NotAPromise<T>): T {
   const outer = githubUrlCache;
   githubUrlCache = new Map();
   try {
@@ -45,10 +46,10 @@ export class GitHubAuthError extends CrewError {
 }
 
 /** Share only authentication failures, after callers have checked local availability. */
-export function shareAuthFailure(
+export function shareAuthFailure<T>(
   failures: Map<string, GitHubAuthError> | undefined,
   key: string,
-  attempt: () => void,
+  attempt: () => NotAPromise<T>,
 ): void {
   const previous = failures?.get(key);
   if (previous) throw previous;
@@ -85,8 +86,8 @@ function authRemedy(url: string, explicitCredentials: boolean): string {
     : "";
   return (
     credentials +
-    "Install GitHub CLI (`gh`) if needed. Check your login with `gh auth status --hostname github.com`. " +
-    "Sign in with `gh auth login`. To use it for Git, run `gh auth setup-git --hostname github.com`. " +
+    "Install GitHub CLI if needed, then sign in with `gh auth login` and retry. " +
+    "For other Git commands, `gh auth setup-git --hostname github.com` is optional. " +
     `For SSH, use \`git@github.com:${repo}.git\`.`
   );
 }
@@ -113,24 +114,25 @@ function githubHttpsUrl(op: Operation): string | null {
 /** Keep the source URL and the operation's existing error details on both attempts. */
 export function runRemote(args: readonly string[], op: Operation): GitResult {
   const githubUrl = githubHttpsUrl(op);
-  // An explicit account can still be rejected, but must never be replaced with gh.
-  const eligible =
-    githubUrl && HTTPS_WITHOUT_USERINFO.test(op.url) && HTTPS_WITHOUT_USERINFO.test(githubUrl);
+  // An account in either URL takes precedence over the GitHub CLI account.
+  const sourceAllowsFallback = HTTPS_WITHOUT_USERINFO.test(op.url);
+  const destinationAllowsFallback = githubUrl !== null && HTTPS_WITHOUT_USERINFO.test(githubUrl);
+  const eligible = sourceAllowsFallback && destinationAllowsFallback;
   const options: GitRunOptions = {
     talksToRemote: true,
     throwOnError: false,
     ...(op.cwd === undefined ? {} : { cwd: op.cwd }),
-    // Recognize rejections even for explicit credentials, without changing their prompt policy.
+    // Recognize authentication errors without changing the prompt policy for explicit accounts.
     ...(githubUrl
       ? { env: { LC_ALL: "C", ...(eligible ? { GIT_TERMINAL_PROMPT: "0" } : {}) } }
       : {}),
   };
   let result = runGit(args, options);
-  if (
+  const shouldRetryWithGh =
     eligible &&
     missingCredentials(result) &&
-    Bun.which("gh", { PATH: process.env["PATH"] ?? "" })
-  ) {
+    Bun.which("gh", { PATH: process.env["PATH"] ?? "" }) !== null;
+  if (shouldRetryWithGh) {
     progress("Git has no HTTPS credentials for github.com. Retrying with GitHub CLI.");
     result = runGit([...GH_HELPER, ...args], options);
   }
@@ -138,7 +140,7 @@ export function runRemote(args: readonly string[], op: Operation): GitResult {
 
   const stderr = result.stderr.trim();
   let authFailure: string | undefined;
-  if (eligible && missingCredentials(result))
+  if (githubUrl && missingCredentials(result))
     authFailure = "Git has no HTTPS credentials for github.com";
   if (githubUrl && REJECTED.test(stderr))
     authFailure = "GitHub rejected the HTTPS credentials for github.com";

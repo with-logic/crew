@@ -21,6 +21,7 @@ import { canonicalRepoUrl } from "../../core/repo-url.ts";
 import type { TapConfig } from "../../core/types.ts";
 import { ensureRepo } from "../../git/repo/index.ts";
 import { displayText, displayUrl } from "../../refs/display-url.ts";
+import type { GitDiscoveryState } from "../../sources/discovery.ts";
 import { migrateTapClone } from "../../sources/migrate-clones.ts";
 import { explicitRemedy } from "../../util/error-remedy.ts";
 import { progress } from "../../util/progress.ts";
@@ -100,7 +101,11 @@ export function planRefresh(taps: readonly TapConfig[]): TapRefreshRow[] {
  * most once per run — the second tap on the same URL reports the first
  * fetch's outcome instead of hitting the network again.
  */
-export function refreshTaps(taps: readonly TapConfig[], home: string): TapRefreshRow[] {
+export function refreshTaps(
+  taps: readonly TapConfig[],
+  home: string,
+  discovery?: GitDiscoveryState,
+): TapRefreshRow[] {
   const rows: TapRefreshRow[] = [];
   const fetched = new Map<string, RefreshFailure | null>();
   for (const tap of taps) {
@@ -119,7 +124,7 @@ export function refreshTaps(taps: readonly TapConfig[], home: string): TapRefres
       }
       progress(`refreshing tap ${tap.name} from ${safeUrl(tap.url)}`);
       fetchStarted = true;
-      ensureRepo(tap.url, tapClonePath(tap, home));
+      ensureRepo(tap.url, tapClonePath(tap, home), discovery);
       fetched.set(repoKey, null);
       rows.push(refreshRow(tap, null));
     } catch (err) {

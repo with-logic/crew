@@ -106,18 +106,24 @@ export function fetchRefs(dest: string): void {
   });
 }
 
+/** One command can encounter the same clone during refresh and subsequent revision lookup. */
+interface RepositoryAuthFailures {
+  readonly cloneAuthFailures: Map<string, GitHubAuthError>;
+  readonly fetchAuthFailures: Map<string, GitHubAuthError>;
+}
+
 /**
  * Clone-if-missing AND fetch-if-present. Used by commands that both
  * materialize a new clone and want it refreshed in one shot: `crew update`
  * (every configured tap), `crew tap update`, and `crew install <git-url>`
  * (ad-hoc git sources, where the user expects the named ref to be fresh).
  */
-export function ensureRepo(url: string, dest: string): boolean {
-  const freshlyCloned = ensureClone(url, dest);
+export function ensureRepo(url: string, dest: string, failures?: RepositoryAuthFailures): boolean {
+  const freshlyCloned = ensureClone(url, dest, failures?.cloneAuthFailures);
   if (freshlyCloned) {
     // Just cloned — already has the latest; skip the fetch round-trip.
     return true;
   }
-  fetchAndCheckout(dest);
+  shareAuthFailure(failures?.fetchAuthFailures, dest, () => fetchAndCheckout(dest));
   return false;
 }

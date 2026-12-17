@@ -20,7 +20,7 @@ import type { TapConfig } from "../../core/types.ts";
 import { hasExportCleanupFailure } from "../../util/export-cleanup.ts";
 import { GitDiscoveryState } from "../discovery.ts";
 import { withAcquiredTap } from "./index.ts";
-import { discoverySources } from "./revision.ts";
+import { revisionResolverForDiscovery } from "./revision.ts";
 
 /**
  * Run `fn` with a root directory per tap that can supply `ref`, keyed
@@ -40,7 +40,7 @@ export function withTapsAtRef<T>(
 ): T {
   const roots: Record<string, string | undefined> = {};
   const unavailable = new Map<string, unknown>();
-  const shared = discoverySources(home, discovery);
+  const shared = revisionResolverForDiscovery(home, discovery);
 
   const step = (i: number): T => {
     if (i >= taps.length) return fn(roots, unavailable);

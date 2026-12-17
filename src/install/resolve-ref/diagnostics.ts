@@ -35,7 +35,7 @@ export function withRejectedManifests(
 /** Only explain GitHub authentication failures on a final miss, after trying every eligible candidate. */
 export function withTapAuthFailures(
   miss: CrewError,
-  name: string,
+  referenceLabel: string,
   unavailable: ReadonlyMap<string, unknown>,
 ): CrewError {
   const messages: string[] = [];
@@ -48,7 +48,7 @@ export function withTapAuthFailures(
   if (messages.length === 0) return miss;
   return new CrewError(
     miss.code,
-    `Couldn't find \`${name}\` in the taps Homecrew could read. ${messages.join(" ")}`,
+    `Couldn't find \`${referenceLabel}\` in the taps Homecrew could read. ${messages.join(" ")}`,
     miss.details,
     [...remedies].join(" "),
   );

@@ -32,7 +32,7 @@ import {
 import { looksLikePath, NAME_PATTERN, parsePath, parseTap } from "./parsers.ts";
 
 /** Discard private shorthand suffixes before checking the owner/repo or parsing any tails (§8.2). */
-export function stripShorthandSuffix(input: string): string {
+export function stripShorthandQueryAndFragment(input: string): string {
   return input.startsWith("@") || looksLikeShorthand(input) ? input.split(/[?#]/, 1)[0]! : input;
 }
 
@@ -48,7 +48,7 @@ export function parseRef(raw: string, cwd: string = process.cwd()): Source {
     throw new CrewError("invalid_ref", "no skill reference given");
   }
   const input = raw.trim();
-  const ref = stripShorthandSuffix(input);
+  const ref = stripShorthandQueryAndFragment(input);
   // Older versions allowed # in Git refs and paths. Dropping it can change
   // the requested branch or widen an install even with a pinned commit.
   if (input !== ref && hasShorthandTail(input)) {

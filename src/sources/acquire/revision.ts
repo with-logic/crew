@@ -40,7 +40,10 @@ export function acquireGitRevision(
 }
 
 /** A whole tap and a requested revision use the same authentication caches as name discovery. */
-export function discoverySources(home: string, discovery?: GitDiscoveryState): GitRevisionResolver {
+export function revisionResolverForDiscovery(
+  home: string,
+  discovery?: GitDiscoveryState,
+): GitRevisionResolver {
   return {
     revisionFor: (tap, ref) => acquireGitRevision(tap, ref, home, undefined, discovery),
   };

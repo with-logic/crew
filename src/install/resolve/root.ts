@@ -14,7 +14,7 @@
 import type { Config, ResolvedSkill, TapConfig } from "../../core/types.ts";
 import { parseRef } from "../../refs/parse.ts";
 import { withAcquiredTap } from "../../sources/acquire/index.ts";
-import { discoverySources } from "../../sources/acquire/revision.ts";
+import { revisionResolverForDiscovery } from "../../sources/acquire/revision.ts";
 import type { GitDiscoveryState } from "../../sources/discovery.ts";
 import type { SkippedSkill } from "../../sources/expand.ts";
 import type { KindHint } from "../resolve-ref/index.ts";
@@ -63,7 +63,7 @@ export function enqueueRoot(
         home,
         discovery,
       ),
-    discoverySources(home, discovery),
+    revisionResolverForDiscovery(home, discovery),
   );
   return { items: expansion.items, config: attrib.config, skipped: expansion.skipped };
 }
