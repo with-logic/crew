@@ -21,9 +21,7 @@ import { tapWithUrl } from "./verbose/helpers.ts";
 
 useGitHubFixture();
 
-function refresh(...args: string[]) {
-  return refreshIn(makeCrewHome(), args);
-}
+const rejection = "GitHub rejected the HTTPS credentials for github.com";
 
 function configureAliases(home: string) {
   tapWithUrl(home, githubUrl);
@@ -32,7 +30,7 @@ function configureAliases(home: string) {
   writeConfig({ ...config, taps: [...config.taps, alias] }, home);
 }
 
-function refreshIn(home: string, args: string[]) {
+function refresh(args: string, home = makeCrewHome()) {
   configureAliases(home);
   const cwd = repoClonePath(githubUrl, home);
   makeGitRepo(cwd);
@@ -47,14 +45,14 @@ function refreshIn(home: string, args: string[]) {
     };
   });
   const capture = captureStreams();
-  const code = runCli(args, { home, streams: capture.streams });
+  const code = runCli(args.split(" "), { home, streams: capture.streams });
   return { code, commands, out: capture.stdout(), err: capture.stderr() };
 }
 
 test.each(["tap update", "update", "update --dry-run", "outdated"])(
   "C-INST-31 %s gives recovery instructions for both aliases",
   (args) => {
-    const { out, commands } = refresh(...args.split(" "));
+    const { out, commands } = refresh(args);
     expect(commands).toEqual(["fetch"]);
     expect(out.match(/GitHub rejected the HTTPS credentials/g)).toHaveLength(2);
     expect(out.match(/gh auth setup-git/g)).toHaveLength(2);
@@ -63,23 +61,27 @@ test.each(["tap update", "update", "update --dry-run", "outdated"])(
 );
 
 test("C-CLI-06 C-INST-31 quiet tap update reports both failed taps on stderr", () => {
-  const quiet = refresh("tap", "update", "--quiet");
+  const quiet = refresh("tap update --quiet", makeTempDir("crew?token=fixture-secret-"));
   expect(quiet.code).toBe(1);
   expect(quiet.out).toBe("");
   expect(quiet.err).toContain("tap creds: failed (source_unreachable)");
   expect(quiet.err).toContain("tap alias: failed (source_unreachable)");
+  expect(quiet.err).not.toContain("fixture-secret");
+  expect(quiet.err.match(/GitHub rejected the HTTPS credentials for github.com/g)).toHaveLength(2);
   expect(quiet.err.match(/gh auth setup-git/g)).toHaveLength(2);
 });
 
 test("C-INST-31 preserves the hint on quiet named-tap errors and JSON rows", () => {
-  const quiet = refresh("update", "--quiet", "creds");
+  const quiet = refresh("update --quiet creds");
   expect(quiet.code).toBe(1);
+  expect(quiet.err).toContain(rejection);
   expect(quiet.err).toContain("gh auth setup-git");
-  const json = refreshIn(makeTempDir("crew?token=fixture-secret-"), ["tap", "update", "--json"]);
+  const json = refresh("tap update --json", makeTempDir("crew?token=fixture-secret-"));
   expect(json.code).toBe(1);
   expect(json.out).not.toContain("fixture-secret");
   const rows = JSON.parse(json.out).rows;
   expect(rows[0].error.code).toBe("source_unreachable");
+  expect(rows[0].error.message).toContain(rejection);
   expect(rows[0].error.remedy).toContain("gh auth setup-git");
   expect(rows[1].error).toEqual(rows[0].error);
 });
@@ -166,13 +168,7 @@ test("C-INST-32 an unreadable named tap still permits a matching namespace", () 
   const config = readConfig(home);
   const path = makeTempDir();
   makeSkill(join(path, "skills", "creds"), "demo", skillFrontmatter({ name: "demo" }));
-  writeConfig(
-    {
-      ...config,
-      taps: [...config.taps, pathTap(path)],
-    },
-    home,
-  );
+  writeConfig({ ...config, taps: [...config.taps, pathTap(path)] }, home);
   interceptTransport(() => ({ exitCode: 128, stdout: "", stderr: missingCredentials }));
   const capture = captureStreams();
   const code = runCli(["install", "creds/demo", "--dry-run"], { home, streams: capture.streams });

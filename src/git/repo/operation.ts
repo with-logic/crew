@@ -19,15 +19,18 @@ const REJECTED =
 /** A ref lookup and clone can share Git's URL expansion within a synchronous command. */
 interface GitHubCommand {
   readonly urlCache: Map<string, string | null>;
-  readonly scheduledUpdate: boolean;
+  readonly locateHomebrewGh: (() => string | null) | undefined;
 }
 
 let activeCommand: GitHubCommand | undefined;
 
 /** Keep URL lookups and scheduled-update permissions local to this command, including nested runs. */
-export function withGitHubUrlCache<T>(work: () => NotAPromise<T>, scheduledUpdate = false): T {
+export function withGitHubUrlCache<T>(
+  work: () => NotAPromise<T>,
+  locateHomebrewGh?: () => string | null,
+): T {
   const outer = activeCommand;
-  activeCommand = { urlCache: new Map(), scheduledUpdate };
+  activeCommand = { urlCache: new Map(), locateHomebrewGh };
   try {
     return work();
   } finally {
@@ -127,7 +130,7 @@ export function runRemote(args: readonly string[], op: Operation): GitResult {
   let result = runGit(args, options);
   const helper =
     eligible && missingCredentials(result)
-      ? githubCredentialHelper(activeCommand?.scheduledUpdate ?? false)
+      ? githubCredentialHelper(activeCommand?.locateHomebrewGh)
       : null;
   if (helper) {
     progress("Git has no HTTPS credentials for github.com. Retrying with GitHub CLI.");
@@ -145,8 +148,9 @@ export function runRemote(args: readonly string[], op: Operation): GitResult {
     authFailure = "GitHub rejected the HTTPS credentials for github.com";
   const details = op.cwd === undefined ? { url: op.url } : { dest: op.cwd };
   if (authFailure && githubUrl) {
+    // A credential-like query in the path suppresses everything after it (§13).
     throw new GitHubAuthError(
-      `${op.failure} — ${authFailure}`,
+      `${authFailure} — ${op.failure}`,
       details,
       authRemedy(githubUrl, !eligible),
     );

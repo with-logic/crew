@@ -3,6 +3,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { CrewError } from "../../src/core/errors.ts";
 import { resetGitRunner, setGitRunner } from "../../src/git/exec.ts";
+import { cloneRepo } from "../../src/git/repo/index.ts";
 import {
   GitHubAuthError,
   shareAuthFailure,
@@ -81,4 +82,17 @@ test("an explicit username gets missing-password guidance without a retry", () =
     expect(err.remedy).toContain("optional");
   }
   expect(attempts).toBe(1);
+});
+
+test("C-INST-28 a successful clone passes explicit credentials through unchanged", () => {
+  const source = "https://fixture-user:fixture-pass@github.com/acme/skills.git";
+  const attempts: (readonly string[])[] = [];
+  setGitRunner((args, options) => {
+    if (args[1] === "--get-url") return { exitCode: 0, stdout: source, stderr: "" };
+    attempts.push(args);
+    expect(options.env).toEqual({ LC_ALL: "C" });
+    return { exitCode: 0, stdout: "", stderr: "" };
+  });
+  cloneRepo(source, "dest", true);
+  expect(attempts).toEqual([["clone", source, "dest"]]);
 });

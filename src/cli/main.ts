@@ -9,6 +9,7 @@
 import type { CommandContext } from "../commands/types.ts";
 import { CrewError } from "../core/errors.ts";
 import { crewHome } from "../core/paths.ts";
+import { findHomebrewGh } from "../git/repo/github-helper.ts";
 import { withGitHubUrlCache } from "../git/repo/operation.ts";
 import { maybeEmitUpdateNotice } from "../self-update/notice.ts";
 import { withGistDiscovery } from "../sources/gist.ts";
@@ -33,6 +34,8 @@ export interface RunCliOptions {
   readonly cwd?: string;
   readonly home?: string;
   readonly streams?: OutputStreams;
+  /** Locate gh outside PATH for scheduled updates only (§10.2). */
+  readonly findHomebrewGh?: () => string | null;
   /** Override the styler (tests use the plain one; default detects TTY). */
   readonly style?: Styler;
   /** Override terminal width (default reads process.stdout.columns). */
@@ -120,7 +123,7 @@ function runCliWithHome(
   try {
     const output = withGitHubUrlCache(
       () => withGistDiscovery(() => dispatch(parsed.command, ctx)),
-      scheduledUpdate,
+      scheduledUpdate ? (options.findHomebrewGh ?? findHomebrewGh) : undefined,
     );
     writeSuccess(output, parsed.flags.json, parsed.flags.quiet, streams);
     exitCode = output.exitCode;

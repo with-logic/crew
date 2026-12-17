@@ -37,6 +37,10 @@ export function indexTapAt(
   return { ...index, skipped };
 }
 
+type TapIndexResult =
+  | { readonly index: ReferenceTapIndex; readonly failure?: never }
+  | { readonly index: null; readonly failure?: GitHubAuthError };
+
 /**
  * Keep GitHub authentication failures for the final diagnostic (§17.1). A tap that fails to
  * materialize must not abort resolution across the other taps — the
@@ -48,7 +52,7 @@ export function safeIndex(
   home: string,
   roots: TapRootResolution,
   discovery?: GitDiscoveryState,
-): { index: ReferenceTapIndex | null; failure?: GitHubAuthError } {
+): TapIndexResult {
   try {
     return { index: indexTapAt(tap, home, roots, discovery) };
   } catch (err) {
