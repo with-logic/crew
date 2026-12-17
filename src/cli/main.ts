@@ -9,6 +9,8 @@
 import type { CommandContext } from "../commands/types.ts";
 import { CrewError } from "../core/errors.ts";
 import { crewHome } from "../core/paths.ts";
+import { findHomebrewGh } from "../git/repo/github-helper.ts";
+import { withGitHubUrlCache } from "../git/repo/operation.ts";
 import { maybeEmitUpdateNotice } from "../self-update/notice.ts";
 import { withGistDiscovery } from "../sources/gist.ts";
 import { setProgressSink } from "../util/progress.ts";
@@ -32,6 +34,8 @@ export interface RunCliOptions {
   readonly cwd?: string;
   readonly home?: string;
   readonly streams?: OutputStreams;
+  /** Locate gh outside PATH for scheduled updates only (§10.2). */
+  readonly findHomebrewGh?: () => string | null;
   /** Override the styler (tests use the plain one; default detects TTY). */
   readonly style?: Styler;
   /** Override terminal width (default reads process.stdout.columns). */
@@ -113,9 +117,14 @@ function runCliWithHome(
     parsed.flags.verbose ? (line) => streams.stderr(`crew: ${line}\n`) : null,
   );
 
+  const canonical = canonicalCommand(parsed.command);
+  const scheduledUpdate = canonical === "update" && process.env["CREW_AUTOUPDATE_LOG"] === "1";
   let exitCode: number;
   try {
-    const output = withGistDiscovery(() => dispatch(parsed.command, ctx));
+    const output = withGitHubUrlCache(
+      () => withGistDiscovery(() => dispatch(parsed.command, ctx)),
+      scheduledUpdate ? (options.findHomebrewGh ?? findHomebrewGh) : undefined,
+    );
     writeSuccess(output, parsed.flags.json, parsed.flags.quiet, streams);
     exitCode = output.exitCode;
   } catch (err) {
@@ -143,8 +152,7 @@ function runCliWithHome(
   // §10.2: scheduled updates append one status line before exit. Keeping
   // this at the CLI boundary covers both normal `update` exits and crashes.
   // Keyed off the canonical command so `crew upgrade` logs identically.
-  const canonical = canonicalCommand(parsed.command);
-  if (canonical === "update" && process.env["CREW_AUTOUPDATE_LOG"] === "1") {
+  if (scheduledUpdate) {
     streams.stderr(`crew-autoupdate ${nowIso()} exit=${exitCode}\n`);
   }
 

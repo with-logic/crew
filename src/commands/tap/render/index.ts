@@ -7,6 +7,7 @@
  * JSON payload carries `dry_run: true`.
  */
 
+import { withRemedy } from "../../../util/error-remedy.ts";
 import { columns, plural, timeAgo } from "../../../util/format.ts";
 import type { Styler } from "../../../util/term.ts";
 import type { TapRefreshRow } from "../refresh.ts";
@@ -107,7 +108,8 @@ function detailFor(r: TapRefreshRow, style: Styler): string {
   if (r.kind === "refreshed" || r.kind === "pending") return style.dim(r.url);
   if (r.kind === "skipped") return style.dim(r.reason);
   r satisfies Extract<TapRefreshRow, { kind: "failed" }>;
-  return style.red(r.error.code);
+  const detail = withRemedy(r.error.message, r.error);
+  return style.red(r.error.code) + (detail ? ` — ${detail}` : "");
 }
 
 function formatTapTotals(

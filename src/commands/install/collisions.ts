@@ -5,7 +5,7 @@
 import type { Config } from "../../core/types.ts";
 import { detectCollision } from "../../install/collision-check.ts";
 import type { KindHint } from "../../install/resolve-ref/index.ts";
-import type { GitDiscoveryWarnings } from "../../sources/discovery.ts";
+import type { GitDiscoveryState } from "../../sources/discovery.ts";
 import { withTapLocks } from "../../sources/tap-lock.ts";
 import type { CommandContext } from "../types.ts";
 import { promptBareNameAmbiguity } from "./ambiguity-prompt.ts";
@@ -29,7 +29,7 @@ import { promptForCollision } from "./collision-prompt.ts";
 export function resolveCollisions(
   ctx: CommandContext,
   config: Config,
-  discovery: GitDiscoveryWarnings,
+  discovery: GitDiscoveryState,
   kindHint: KindHint,
 ): string[] {
   const refs: string[] = [];

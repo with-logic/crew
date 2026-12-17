@@ -119,7 +119,7 @@ test("C-TAP-08e invalid gist files stay deliberately ignored on resolution misse
       { ...readConfig(f.home), taps: [gist] },
       f.home,
       null,
-      { gist: f.root },
+      { paths: { gist: f.root } },
     );
     expect.unreachable("expected invalid_ref");
   } catch (error) {

@@ -3,7 +3,7 @@
  * fetch, and the `ensureClone` / `ensureRepo` wrappers. Ref resolution
  * and checkout live in `./refs.ts`.
  *
- * Every external operation translates `GitProcessError` into crew's
+ * Every external operation translates git failures into crew's
  * `source_unreachable` / `ref_not_found` errors with appropriate exit
  * codes, so callers just catch `CrewError` and report.
  *
@@ -20,25 +20,15 @@
  */
 
 import { CrewError } from "../../core/errors.ts";
-import { displayText, displayUrl } from "../../refs/display-url.ts";
+import { displayUrl } from "../../refs/display-url.ts";
 import { exists, isDirectory } from "../../util/fs.ts";
-import { type GitProcessError, runGit } from "../exec.ts";
+import { runGit } from "../exec.ts";
+import { type GitHubAuthError, runRemote, shareAuthFailure } from "./operation.ts";
 
 /** Clone a repo into `dest`. Shallow unless `full` is true. */
 export function cloneRepo(url: string, dest: string, full: boolean = false): void {
-  try {
-    const args = full ? ["clone", url, dest] : ["clone", "--no-single-branch", url, dest];
-    runGit(args, { talksToRemote: true });
-  } catch (err) {
-    // `runGit` only ever throws `GitProcessError`, so this narrow is
-    // safe. Translate to the user-facing error category.
-    const ge = err as GitProcessError;
-    throw new CrewError(
-      "source_unreachable",
-      `couldn't clone \`${displayUrl(url)}\` — ${displayText(ge.result.stderr.trim())}`,
-      { url },
-    );
-  }
+  const args = full ? ["clone", url, dest] : ["clone", "--no-single-branch", url, dest];
+  runRemote(args, { url, failure: `couldn't clone \`${displayUrl(url)}\`` });
 }
 
 /**
@@ -50,9 +40,14 @@ export function cloneRepo(url: string, dest: string, full: boolean = false): voi
  * Returns true if a clone was newly created, false if the existing
  * clone was reused.
  */
-export function ensureClone(url: string, dest: string): boolean {
+export function ensureClone(
+  url: string,
+  dest: string,
+  cloneAuthFailures?: Map<string, GitHubAuthError>,
+): boolean {
   if (!exists(dest)) {
-    cloneRepo(url, dest);
+    // A later alias can migrate an old clone, so check the disk before reusing a failure.
+    shareAuthFailure(cloneAuthFailures, dest, () => cloneRepo(url, dest));
     return true;
   }
   if (!isDirectory(`${dest}/.git`)) {
@@ -97,26 +92,24 @@ export function fetchAndCheckout(dest: string): void {
  * reading the same shared clone.
  */
 export function fetchRefs(dest: string): void {
-  try {
-    // `--force` so a tag that moved upstream moves here too; plain
-    // `--tags` refuses to update a tag that already exists locally,
-    // which would hide the "tag moved" case §10.1 step 3b describes.
-    // `--prune-tags` so a tag DELETED upstream stops resolving here:
-    // `--prune` alone only prunes remote-tracking branches, leaving a
-    // vanished tag locally resolvable and letting `crew update` report
-    // an entry up to date against a ref that no longer exists.
-    runGit(["fetch", "--tags", "--force", "--prune", "--prune-tags", "origin"], {
-      cwd: dest,
-      talksToRemote: true,
-    });
-  } catch (err) {
-    const ge = err as GitProcessError;
-    throw new CrewError(
-      "source_unreachable",
-      `git fetch failed for the clone at \`${dest}\` — ${displayText(ge.result.stderr.trim())}`,
-      { dest },
-    );
-  }
+  // Fetch uses the first configured URL. Check it before Git's rewrites
+  // so a rewrite cannot hide explicit credentials from the retry policy.
+  const origin = runGit(["config", "--get-all", "remote.origin.url"], {
+    cwd: dest,
+    throwOnError: false,
+  });
+  // --force accepts moved tags. --prune-tags includes deleted tags in --prune (§10.1 step 3b).
+  runRemote(["fetch", "--tags", "--force", "--prune", "--prune-tags", "origin"], {
+    url: origin.stdout.split("\n", 1)[0]!,
+    cwd: dest,
+    failure: `git fetch failed for the clone at \`${dest}\``,
+  });
+}
+
+/** One command can encounter the same clone during refresh and subsequent revision lookup. */
+interface RepositoryAuthFailures {
+  readonly cloneAuthFailures: Map<string, GitHubAuthError>;
+  readonly fetchAuthFailures: Map<string, GitHubAuthError>;
 }
 
 /**
@@ -125,12 +118,12 @@ export function fetchRefs(dest: string): void {
  * (every configured tap), `crew tap update`, and `crew install <git-url>`
  * (ad-hoc git sources, where the user expects the named ref to be fresh).
  */
-export function ensureRepo(url: string, dest: string): boolean {
-  const freshlyCloned = ensureClone(url, dest);
+export function ensureRepo(url: string, dest: string, failures?: RepositoryAuthFailures): boolean {
+  const freshlyCloned = ensureClone(url, dest, failures?.cloneAuthFailures);
   if (freshlyCloned) {
     // Just cloned — already has the latest; skip the fetch round-trip.
     return true;
   }
-  fetchAndCheckout(dest);
+  shareAuthFailure(failures?.fetchAuthFailures, dest, () => fetchAndCheckout(dest));
   return false;
 }

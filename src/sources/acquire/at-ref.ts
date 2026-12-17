@@ -18,7 +18,9 @@
 
 import type { TapConfig } from "../../core/types.ts";
 import { hasExportCleanupFailure } from "../../util/export-cleanup.ts";
+import { GitDiscoveryState } from "../discovery.ts";
 import { withAcquiredTap } from "./index.ts";
+import { revisionResolverForDiscovery } from "./revision.ts";
 
 /**
  * Run `fn` with a root directory per tap that can supply `ref`, keyed
@@ -34,9 +36,11 @@ export function withTapsAtRef<T>(
   ref: string,
   home: string,
   fn: (roots: Record<string, string | undefined>, unavailable: ReadonlyMap<string, unknown>) => T,
+  discovery = new GitDiscoveryState(),
 ): T {
   const roots: Record<string, string | undefined> = {};
   const unavailable = new Map<string, unknown>();
+  const shared = revisionResolverForDiscovery(home, discovery);
 
   const step = (i: number): T => {
     if (i >= taps.length) return fn(roots, unavailable);
@@ -48,11 +52,17 @@ export function withTapsAtRef<T>(
     // failures and any export-cleanup failure propagate unchanged (§13).
     let reached = false;
     try {
-      return withAcquiredTap(tap, ref, home, (acquired) => {
-        roots[tap.name] = acquired.rootDir;
-        reached = true;
-        return step(i + 1);
-      });
+      return withAcquiredTap(
+        tap,
+        ref,
+        home,
+        (acquired) => {
+          roots[tap.name] = acquired.rootDir;
+          reached = true;
+          return step(i + 1);
+        },
+        shared,
+      );
     } catch (err) {
       if (reached || (err instanceof Error && hasExportCleanupFailure(err))) throw err;
       // An ordinary unavailable ref permits resolution from the remaining taps.

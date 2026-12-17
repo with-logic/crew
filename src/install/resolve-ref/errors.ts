@@ -6,6 +6,7 @@ import { CrewError } from "../../core/errors.ts";
 import { shellQuote } from "../../util/format.ts";
 import { safePath } from "../../util/redact.ts";
 import type { NameCandidate } from "../attribute-bare-name.ts";
+import { withTapAuthFailures } from "./diagnostics.ts";
 import { formatCandidate } from "./format.ts";
 
 /** Convert a resolver kind hint into its CLI flag spelling. */
@@ -22,21 +23,26 @@ export function flagFor(k: "tap" | "namespace" | "skill"): string {
  *
  * `ref` carries the user's `@tail` through to the suggestion: dropping
  * it would advise a command that installs a different revision than the
- * one they asked for.
+ * one they asked for. If authentication blocked any tap or namespace
+ * lookup, explain how to restore access instead of suggesting another repo.
  */
 export function twoSegmentMissError(
   first: string,
   second: string,
-  ref: string | null = null,
+  ref: string | null,
+  failures: ReadonlyMap<string, unknown>,
 ): CrewError {
   const tail = ref === null ? "" : `@${ref}`;
-  const suggestion = shellQuote(`@${first}/${second}${tail}`);
-  return new CrewError(
+  const details = { first, second, ...(ref === null ? {} : { ref }) };
+  const label = `${first}/${second}${tail}`;
+  const suggestion = shellQuote(`@${label}`);
+  const miss = new CrewError(
     "invalid_ref",
-    `\`${first}/${second}${tail}\` does not match any configured tap or namespace.\nNo tap or namespace named \`${first}\` has a skill named \`${second}\`.`,
-    { first, second, ...(ref === null ? {} : { ref }) },
+    `\`${label}\` does not match any configured tap or namespace.\nNo tap or namespace named \`${first}\` has a skill named \`${second}\`.`,
+    details,
     `If you meant the GitHub repository ${first}/${second}, use \`${suggestion}\` instead. Otherwise run \`crew search ${second}\` to look for matching skills, or \`crew tap list\` to see your taps.`,
   );
+  return withTapAuthFailures(miss, label, failures);
 }
 
 /** Build the shared ambiguity error for tap, namespace, and skill collisions. */

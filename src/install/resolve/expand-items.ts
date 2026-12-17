@@ -4,7 +4,7 @@
 
 import type { Source, TapConfig } from "../../core/types.ts";
 import { loadSkillMetadata } from "../../skill/load.ts";
-import { GitDiscoveryWarnings } from "../../sources/discovery.ts";
+import { GitDiscoveryState } from "../../sources/discovery.ts";
 import { expandSkills, type SkippedSkill } from "../../sources/expand.ts";
 import { gistCandidates, isGistTap, noGistSkillsFound } from "../../sources/gist.ts";
 import { stageIntoStore } from "../../sources/store.ts";
@@ -33,7 +33,7 @@ export function expandSkillsAsItems(
   explicit: boolean,
   tracksTap: boolean,
   home: string,
-  discovery = new GitDiscoveryWarnings(),
+  discovery = new GitDiscoveryState(),
 ): ExpansionItems {
   const isGistFile = isGistTap(tap);
   const { valid, skipped } = isGistFile

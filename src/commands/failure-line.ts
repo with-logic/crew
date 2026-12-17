@@ -4,7 +4,6 @@
  */
 
 import { withRemedy } from "../util/error-remedy.ts";
-import { sanitizeLine } from "../util/redact.ts";
 
 /** One quiet diagnostic: who failed, the error code, and the full message, with controls escaped. */
 export function failureLine(
@@ -13,5 +12,5 @@ export function failureLine(
   message: string,
   remedy?: string,
 ): string {
-  return sanitizeLine(withRemedy(`${subject}: failed (${code}): ${message}`, { remedy }));
+  return withRemedy(`${subject}: failed (${code}): ${message}`, { remedy });
 }

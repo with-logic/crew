@@ -46,6 +46,14 @@ test("C-REF-28 ordinary allowlisted query keys stay readable", () => {
   expect(displayDetails({ url })).toEqual({ url });
 });
 
+test("C-REF-28 hide a fragment following a visible Git query", () => {
+  const url = "https://host/repo?ref=main#access_token=FRAGMENT_SECRET";
+  expect(displayText(`fatal: cannot access '${url}'`)).toBe(
+    "fatal: cannot access 'https://host/repo?ref=main***",
+  );
+  expect(displayDetails({ url })).toEqual({ url: "https://host/repo?ref=main***" });
+});
+
 for (const key of ["?version", "?ref", "?service"]) {
   for (const parameters of ["?", "?version=1&"]) {
     test.each([false, true])(
@@ -79,3 +87,18 @@ for (const key of ["?version", "?ref", "?service"]) {
     );
   }
 }
+
+test.each([false, true])(
+  "C-REF-28 tap add hides a private fragment on a rejected pin (json=%j)",
+  (json) => {
+    for (const prefix of ["gh:", "gl:", "bb:", "@", "github.com/"]) {
+      const ref = `${prefix}acme/skills@v1#access_token=fixture-secret`;
+      const capture = captureStreams();
+      const args = ["tap", "add", ref, ...(json ? ["--json"] : [])];
+      expect(runCli(args, { home: makeCrewHome(), streams: capture.streams })).toBe(4);
+      const output = capture.stdout() + capture.stderr();
+      expect(output).toContain("@v1");
+      expect(output).not.toContain("fixture-secret");
+    }
+  },
+);

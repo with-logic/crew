@@ -66,15 +66,12 @@ export const GENERAL = [
     a: (
       <>
         <p>
-          Same as any private git repo you clone. Add it as a tap:{" "}
-          <code>crew tap add git@github.com:acme/skills.git</code>. Homecrew uses whatever
-          credentials your git already has — SSH keys, personal access tokens, GitHub Enterprise
-          hosts. Nothing gets uploaded anywhere; there's no intermediary registry.
+          Run <code>crew install @acme/skills</code> to install all your team's skills from GitHub.
+          Homecrew uses the credentials you already have. Your repo stays private.
         </p>
         <p>
-          Every <code>main</code>-merge automatically becomes installable team-wide. Pair it with{" "}
-          <code>crew autoupdate enable</code> and every machine pulls approved skill updates on the
-          next interval.
+          Run <code>crew update</code> to pick up your team's latest changes, or{" "}
+          <code>crew autoupdate enable</code> to get them automatically.
         </p>
       </>
     ),

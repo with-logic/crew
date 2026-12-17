@@ -1,21 +1,22 @@
 /**
  * Tap-index access for reference resolution (§8.3).
  *
- * Every lookup here honours `TapRoots`: when a reference carried an
+ * Every lookup here honours `TapRootResolution`: when a reference carried an
  * `@<ref>`, its commit was exported first and the root of that export
  * is what gets indexed, so resolution sees the requested commit rather
  * than the shared clone's checked-out revision (§9 step 3).
  */
 
 import type { TapConfig } from "../../core/types.ts";
-import type { GitDiscoveryWarnings } from "../../sources/discovery.ts";
+import { GitHubAuthError } from "../../git/repo/operation.ts";
+import type { GitDiscoveryState } from "../../sources/discovery.ts";
 import { sourceRelativePath } from "../../sources/path.ts";
 import { indexTap, type TapIndex, tapRoot } from "../tap-index.ts";
 import type { RejectedReferenceSkill } from "./diagnostics.ts";
-import type { NonTapNameCandidate, TapRoots } from "./types.ts";
+import type { NonTapNameCandidate, TapRootResolution } from "./types.ts";
 
 /** Reference-only namespace context, derived from the same indexed root (§8.3, §9). */
-export interface ReferenceTapIndex extends TapIndex {
+interface ReferenceTapIndex extends TapIndex {
   readonly skipped: readonly RejectedReferenceSkill[];
 }
 
@@ -23,10 +24,10 @@ export interface ReferenceTapIndex extends TapIndex {
 export function indexTapAt(
   tap: TapConfig,
   home: string,
-  roots: TapRoots,
-  discovery?: GitDiscoveryWarnings,
+  roots: TapRootResolution,
+  discovery?: GitDiscoveryState,
 ): ReferenceTapIndex {
-  const root = roots[tap.name] ?? tapRoot(tap, home);
+  const root = roots.paths?.[tap.name] ?? tapRoot(tap, home, discovery);
   const index = indexTap(tap, home, root, discovery);
   const skipped = index.skipped.map((skill): RejectedReferenceSkill => {
     const parts = sourceRelativePath(root, skill.path).split("/");
@@ -36,8 +37,12 @@ export function indexTapAt(
   return { ...index, skipped };
 }
 
+type TapIndexResult =
+  | { readonly index: ReferenceTapIndex; readonly failure?: never }
+  | { readonly index: null; readonly failure?: GitHubAuthError };
+
 /**
- * Index `tap`, or null when it can't be read. A tap that fails to
+ * Keep GitHub authentication failures for the final diagnostic (§17.1). A tap that fails to
  * materialize must not abort resolution across the other taps — the
  * caller is searching for a name and an unreadable tap simply cannot
  * contribute a candidate.
@@ -45,13 +50,14 @@ export function indexTapAt(
 export function safeIndex(
   tap: TapConfig,
   home: string,
-  roots: TapRoots,
-  discovery?: GitDiscoveryWarnings,
-): ReferenceTapIndex | null {
+  roots: TapRootResolution,
+  discovery?: GitDiscoveryState,
+): TapIndexResult {
   try {
-    return indexTapAt(tap, home, roots, discovery);
-  } catch {
-    return null;
+    return { index: indexTapAt(tap, home, roots, discovery) };
+  } catch (err) {
+    if (err instanceof GitHubAuthError) return { index: null, failure: err };
+    return { index: null };
   }
 }
 

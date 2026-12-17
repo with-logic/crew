@@ -164,3 +164,30 @@ describe("crew install --from-git", () => {
     expect(capture.stderr()).toContain("from-git");
   });
 });
+
+test.each([false, true])(
+  "C-INST-02b C-REF-28 rejected --from-git shorthand hides its suffix (json=%j)",
+  (json) => {
+    for (const raw of ["acme/skills@main", "acme/skills//demo", "acme/skills//two words"]) {
+      for (const marker of ["?", "#"]) {
+        const capture = captureStreams();
+        const source = `${raw}${marker}access_token=fixture-secret`;
+        const args = ["install", "--from-git", source, ...(json ? ["--json"] : [])];
+        expect(runCli(args, { home: makeCrewHome(), streams: capture.streams })).toBe(4);
+        const output = capture.stdout() + capture.stderr();
+        expect(output).toContain("invalid_ref");
+        expect(output).not.toContain("fixture-secret");
+        expect(output).toContain("query or fragment");
+        if (json) expect(JSON.parse(capture.stdout()).error.details.value).toBe(raw);
+      }
+    }
+  },
+);
+
+test("C-REF-28 --from-git preserves visible transport parameters on a rejected URL", () => {
+  const url = "https://github.com/onlyowner?ref=main";
+  const capture = captureStreams();
+  const args = ["install", "--json", "--from-git", url];
+  expect(runCli(args, { home: makeCrewHome(), streams: capture.streams })).toBe(4);
+  expect(JSON.parse(capture.stdout()).error.details.value).toBe(url);
+});

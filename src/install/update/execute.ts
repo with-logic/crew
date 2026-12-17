@@ -5,7 +5,7 @@ import type { TargetBaseFailures } from "../../agents/target-lock/index.ts";
 import type { Config, StateEntry, TapConfig } from "../../core/types.ts";
 import { isManifestOwned } from "../../manifest/index.ts";
 import { type AcquiredTap, withAcquiredSkillPath } from "../../sources/acquire/index.ts";
-import type { PreparedSources } from "../../sources/acquire/revision.ts";
+import type { GitRevisionResolver } from "../../sources/acquire/revision.ts";
 import { isGistTap } from "../../sources/gist.ts";
 import { stageIntoStore } from "../../sources/store.ts";
 import { hasUsableProjectRoot } from "../../state/validation.ts";
@@ -22,7 +22,7 @@ export function updateOne(
   fallbackCwd: string,
   dryRun: boolean,
   baseFailures?: TargetBaseFailures,
-  prepared?: PreparedSources,
+  prepared?: GitRevisionResolver,
 ): InternalOutcome {
   if (
     entry.scope === "project" &&

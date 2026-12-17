@@ -21,7 +21,7 @@ import { attributeRef } from "../../install/tap-attribution.ts";
 import { parseRef } from "../../refs/parse.ts";
 import { hasSkillMd, loadSkill } from "../../skill/load.ts";
 import { withDiscoveredTapLocks } from "../../sources/discovered-tap-locks.ts";
-import { GitDiscoveryWarnings } from "../../sources/discovery.ts";
+import { GitDiscoveryState } from "../../sources/discovery.ts";
 import { readState } from "../../state/load.ts";
 import { resolveStateSubject } from "../../state/subjects.ts";
 import { isAutoTapSource, sourceLabel, tapIndex } from "../source-label/index.ts";
@@ -57,7 +57,7 @@ export function infoCommand(ctx: CommandContext): CommandOutput {
   }
 
   const source = parseRef(arg, ctx.cwd);
-  const discovery = new GitDiscoveryWarnings();
+  const discovery = new GitDiscoveryState();
   // An `@ref` tail previews that commit's content, not the clone's HEAD (§9.1).
   const ref = source.type === "path" ? null : source.ref;
   const { tap, skills } = withDiscoveredTapLocks(config.taps, ctx.home, (requireTap) => {

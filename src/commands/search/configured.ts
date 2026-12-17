@@ -7,7 +7,7 @@ import type { TapConfig } from "../../core/types.ts";
 import { indexTap, type SkillLocation } from "../../install/tap-index.ts";
 import { displayText } from "../../refs/display-url.ts";
 import { loadSkill } from "../../skill/load.ts";
-import { GitDiscoveryWarnings } from "../../sources/discovery.ts";
+import { GitDiscoveryState } from "../../sources/discovery.ts";
 import { withRemedy } from "../../util/error-remedy.ts";
 import { sanitizeLine } from "../../util/redact.ts";
 import { isSourceReadFailure, sourceReadFailure } from "../../util/source-read.ts";
@@ -22,7 +22,7 @@ export function collectConfiguredHits(
 ): ConfiguredSearchResult {
   const hits: SearchHit[] = [];
   const warnings: string[] = [];
-  const discovery = new GitDiscoveryWarnings();
+  const discovery = new GitDiscoveryState();
   for (const tap of taps)
     collectHitsFromTap(tap, query, installIndex, home, hits, warnings, discovery);
   warnings.push(...discovery.warnings());
@@ -37,7 +37,7 @@ function collectHitsFromTap(
   home: string,
   hits: SearchHit[],
   warnings: string[],
-  discovery: GitDiscoveryWarnings,
+  discovery: GitDiscoveryState,
 ): void {
   let index: ReturnType<typeof indexTap>;
   try {
@@ -51,16 +51,14 @@ function collectHitsFromTap(
       warnings.push(`warning: tap \`${sanitizeLine(tap.name)}\` skipped — ${err.message}`);
       return;
     }
-    // Source-file read failures carry their local path; acquisition failures do not.
-    const isSourceReadFailure =
+    // Keep actionable authentication hints as well as local source-read diagnostics.
+    const shouldShowSourceDiagnostic =
       err instanceof CrewError &&
       err.code === "source_unreachable" &&
-      typeof err.details["path"] === "string";
-    if (isSourceReadFailure) {
+      (typeof err.details["path"] === "string" || Boolean(err.remedy));
+    if (shouldShowSourceDiagnostic) {
       warnings.push(
-        sanitizeLine(
-          withRemedy(`warning: tap \`${tap.name}\` skipped (${err.code}) — ${err.message}`, err),
-        ),
+        withRemedy(`warning: tap \`${tap.name}\` skipped (${err.code}) — ${err.message}`, err),
       );
       return;
     }
@@ -112,11 +110,9 @@ function collectSkillHit(
         : err;
     if (isSourceReadFailure(readError))
       warnings.push(
-        sanitizeLine(
-          withRemedy(
-            `warning: skill \`${loc.name}\` skipped (${readError.code}) — ${readError.message} (tap \`${tap.name}\`)`,
-            readError,
-          ),
+        withRemedy(
+          `warning: skill \`${loc.name}\` skipped (${readError.code}) — ${readError.message} (tap \`${tap.name}\`)`,
+          readError,
         ),
       );
     if (err instanceof CrewError && err.code === "invalid_skill")

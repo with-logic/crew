@@ -15,15 +15,17 @@
  * offline tap.
  */
 
-import type { CrewError } from "../../core/errors.ts";
+import { CrewError } from "../../core/errors.ts";
 import { tapClonePath } from "../../core/repo-path.ts";
 import { canonicalRepoUrl } from "../../core/repo-url.ts";
 import type { TapConfig } from "../../core/types.ts";
 import { ensureRepo } from "../../git/repo/index.ts";
-import { displayUrl } from "../../refs/display-url.ts";
+import { displayText, displayUrl } from "../../refs/display-url.ts";
+import type { GitDiscoveryState } from "../../sources/discovery.ts";
 import { migrateTapClone } from "../../sources/migrate-clones.ts";
+import { explicitRemedy } from "../../util/error-remedy.ts";
 import { progress } from "../../util/progress.ts";
-import { safeUrl } from "../../util/redact.ts";
+import { safeUrl, sanitizeLine } from "../../util/redact.ts";
 
 /** Fields every refresh row carries, whatever its outcome. */
 interface TapRefreshBase {
@@ -44,24 +46,37 @@ export type TapRefreshRow =
   | (TapRefreshBase & { readonly kind: "skipped"; readonly reason: string })
   | (TapRefreshBase & {
       readonly kind: "failed";
-      readonly error: { readonly code: string; readonly message: string };
+      readonly error: { readonly code: string; readonly message: string; readonly remedy?: string };
     });
 
 function skippedPathRow(tap: TapConfig): TapRefreshRow {
   return { name: tap.name, url: "", kind: "skipped", reason: "path tap (no upstream to fetch)" };
 }
 
+type RefreshFailure = Extract<TapRefreshRow, { kind: "failed" }>["error"];
+
+/** Both Git and local filesystem operations can fail during refresh. */
+function refreshFailure(err: unknown): RefreshFailure {
+  return {
+    code:
+      err instanceof Error && "code" in err && typeof err.code === "string"
+        ? err.code
+        : "source_unreachable",
+    message: sanitizeLine(displayText(err instanceof Error ? err.message : String(err))),
+    ...(err instanceof CrewError ? explicitRemedy(err) : {}),
+  };
+}
+
 /**
- * Outcome for a tap whose repository was already fetched earlier in this
- * run: it inherits that fetch's result rather than repeating it.
+ * One result for the initial refresh and every alias of the same repo.
  */
-function repeatRow(tap: TapConfig, failure: CrewError | null): TapRefreshRow {
+function refreshRow(tap: TapConfig, failure: RefreshFailure | null): TapRefreshRow {
   if (failure === null) return { name: tap.name, url: displayUrl(tap.url), kind: "refreshed" };
   return {
     name: tap.name,
     url: displayUrl(tap.url),
     kind: "failed",
-    error: { code: failure.code ?? "source_unreachable", message: failure.message },
+    error: failure,
   };
 }
 
@@ -86,9 +101,13 @@ export function planRefresh(taps: readonly TapConfig[]): TapRefreshRow[] {
  * most once per run — the second tap on the same URL reports the first
  * fetch's outcome instead of hitting the network again.
  */
-export function refreshTaps(taps: readonly TapConfig[], home: string): TapRefreshRow[] {
+export function refreshTaps(
+  taps: readonly TapConfig[],
+  home: string,
+  discovery?: GitDiscoveryState,
+): TapRefreshRow[] {
   const rows: TapRefreshRow[] = [];
-  const fetched = new Map<string, CrewError | null>();
+  const fetched = new Map<string, RefreshFailure | null>();
   for (const tap of taps) {
     if (tap.kind === "path") {
       rows.push(skippedPathRow(tap));
@@ -100,26 +119,19 @@ export function refreshTaps(taps: readonly TapConfig[], home: string): TapRefres
       migrateTapClone(tap, home);
       const previous = fetched.get(repoKey);
       if (previous !== undefined) {
-        rows.push(repeatRow(tap, previous));
+        rows.push(refreshRow(tap, previous));
         continue;
       }
       progress(`refreshing tap ${tap.name} from ${safeUrl(tap.url)}`);
       fetchStarted = true;
-      ensureRepo(tap.url, tapClonePath(tap, home));
+      ensureRepo(tap.url, tapClonePath(tap, home), discovery);
       fetched.set(repoKey, null);
-      // A tap URL may carry credentials (§16.3); rows reach both human and
-      // JSON output, so redact once here rather than at each renderer.
-      rows.push({ name: tap.name, url: displayUrl(tap.url), kind: "refreshed" });
+      rows.push(refreshRow(tap, null));
     } catch (err) {
       // A migration failure belongs to this alias, not the shared repository (§6).
-      if (fetchStarted) fetched.set(repoKey, err as CrewError);
-      const ce = err as CrewError;
-      rows.push({
-        name: tap.name,
-        url: displayUrl(tap.url),
-        kind: "failed",
-        error: { code: ce.code ?? "source_unreachable", message: ce.message },
-      });
+      const failure = refreshFailure(err);
+      if (fetchStarted) fetched.set(repoKey, failure);
+      rows.push(refreshRow(tap, failure));
     }
   }
   return rows;

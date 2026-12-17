@@ -1,12 +1,12 @@
 /** Finish update-only transport before target admission, sharing pair outcomes (§10.1, §14). */
 import { isManifestOwned } from "../../manifest/index.ts";
 import {
-  acquireGitRevision,
   type GitRevision,
-  type PreparedSources,
+  type GitRevisionResolver,
   revisionKey,
+  revisionResolverForDiscovery,
 } from "../../sources/acquire/revision.ts";
-
+import type { GitDiscoveryState } from "../../sources/discovery.ts";
 import { hasUsableProjectRoot } from "../../state/validation.ts";
 import type { LockedPlanInput } from "./locked-plan.ts";
 import { updateTargetEntries } from "./target-set.ts";
@@ -15,7 +15,11 @@ type Outcome =
   | { readonly kind: "ready"; readonly revision: GitRevision }
   | { readonly kind: "failed"; readonly error: unknown };
 
-export function prepareUpdateSources(input: LockedPlanInput): PreparedSources {
+export function prepareUpdateSources(
+  input: LockedPlanInput,
+  discovery: GitDiscoveryState,
+): GitRevisionResolver {
+  const sources = revisionResolverForDiscovery(input.home, discovery);
   const outcomes = new Map<string, Outcome>();
   for (const entry of updateTargetEntries(input)) {
     if (entry.scope === "project" && !hasUsableProjectRoot(entry)) continue;
@@ -37,7 +41,7 @@ export function prepareUpdateSources(input: LockedPlanInput): PreparedSources {
     try {
       outcomes.set(key, {
         kind: "ready",
-        revision: acquireGitRevision(tap, entry.ref, input.home),
+        revision: sources.revisionFor(tap, entry.ref),
       });
     } catch (error) {
       outcomes.set(key, { kind: "failed", error });

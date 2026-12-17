@@ -14,7 +14,6 @@ import type { TapReexpandRow } from "../../install/tap-reexpand/index.ts";
 import type { Outcome, UpdateRow } from "../../install/update/types.ts";
 import { withRemedy } from "../../util/error-remedy.ts";
 import { shortenHome } from "../../util/format.ts";
-import { sanitizeLine } from "../../util/redact.ts";
 import type { Styler, SymbolKind } from "../../util/term.ts";
 import { displayField } from "./diagnostics.ts";
 import { targetIssues, updatedRowStatus } from "./targets.ts";
@@ -90,7 +89,7 @@ export function formatRowParts(row: UpdateRow, style: Styler): RowParts {
   return {
     status: style.red("failed"),
     detail: style.red(
-      sanitizeLine(withRemedy(`${o.error.code.replace(/_/g, " ")}: ${o.error.message}`, o.error)),
+      withRemedy(`${o.error.code.replace(/_/g, " ")}: ${o.error.message}`, o.error),
     ),
     required,
   };

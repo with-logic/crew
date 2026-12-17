@@ -1008,13 +1008,19 @@ Rules:
   `/-/` segment (self-hosted GitLab included); GitHub and Bitbucket
   shapes are recognised on `github.com` and `bitbucket.org` only.
 - A `?query`, `#fragment`, or trailing `/` is dropped from every
-  `http(s)` URL, and a leading `www.` is dropped from the host. This
-  happens **before** any `@<ref>` / `//<subpath>` tail is parsed, so
-  text inside a query or fragment is never read as grammar.
+  `http(s)` URL, and a leading `www.` is dropped from the host. The
+  same query and fragment rules apply to `gh:`, `gl:`, `bb:` and
+  `@owner/repo` shorthands. Discard them **before** reading an
+  `@<ref>` or `//<subpath>` tail. For shorthands only, reject a line
+  containing both a query or fragment and a revision or subpath
+  delimiter in either order. Earlier versions could read the suffix
+  as part of the revision or path. Never silently select a different
+  branch or install a wider directory.
 - Userinfo (`https://<user>[:<token>]@host/...`) is preserved: an
   authenticated HTTPS URL must still clone. Credentials MUST NOT
   appear in any human message or `--json` payload; implementations
-  redact them wherever a reference is echoed back (§13).
+  redact them wherever a reference is echoed back (§13), including
+  fragments in shorthand URLs echoed by git.
 - A GitHub or GitLab `blob` link must end in `SKILL.md`; the skill
   directory is the reference. A `blob` link to any other file is
   `invalid_ref` — a reference must be a directory that contains
@@ -1207,9 +1213,10 @@ because tap names cannot start with `@`.
 
 **Two-segment misses.** A tap-source argument of the form `foo/bar`
 that names neither a configured tap nor a namespace (§8.3) is
-`invalid_ref`. Because that shape is also how people write a GitHub
-repository, the human-mode error MUST suggest the `@foo/bar` form. If
-the known-tap registry (§16.2.1) contains a tap whose URL is
+`invalid_ref`. After a complete search, the human-mode error MUST
+suggest the `@foo/bar` form for a GitHub repository. If authentication
+prevented a complete search, explain how to restore access instead (§17.1).
+If the known-tap registry (§16.2.1) contains a tap whose URL is
 `https://github.com/foo/bar` (with or without `.git`), the error also
 names that tap and gives its `crew tap add` command, per §9 step 2.
 `crew tap add foo/bar` gives the same `@foo/bar` suggestion (§16.3).
@@ -1439,12 +1446,16 @@ lines is valid and declares no skills.
   path that does not exist cannot be checked this way and is left for the
   install flow to report as a missing source.
 - A line that is not a valid reference under §8.4.
+- An ambiguous repository shorthand (§8.2). Reject the line before
+  installing, even with a full commit pin or `--latest`. Explain how
+  to retain the intended path using the pinned or locked commit.
 - A line identical, after trimming, to an earlier reference line.
 
 An invalid manifest fails with `manifest_invalid` (§13). The message MUST name
 the manifest file and the 1-based line number, and the `--json` `details`
 object MUST carry `file` (the manifest's absolute path), `line`, and `ref`
-(the line as written, trimmed). A manifest is valid or invalid as a whole: an
+(the line as written, trimmed, with credentials masked and shorthand
+queries and fragments omitted per §8.2). A manifest is valid or invalid as a whole: an
 implementation MUST NOT act on the valid lines of an invalid manifest.
 
 **Locating the manifest.** The manifest that governs a directory is found by
@@ -1538,7 +1549,10 @@ as if the line had been typed by hand.
 - **Output.** Human output begins with a line naming the manifest and the
   references added, or saying they were already listed. The `--json` result
   is that of the bare install plus `saved`: the array of references added,
-  as written, empty when all were already listed.
+  empty when all were already listed. Both formats mask credentials in
+  the references (§8.2). For additions and removals, omit URL fragments
+  from displayed git references, including host shorthands. The manifest
+  keeps the references as written.
 
 **Removing from the manifest (`crew uninstall --save`).**
 `crew uninstall --save <ref>...` (and its alias `crew remove --save`) is the
@@ -1568,7 +1582,8 @@ is a manifest line.
 - **Output.** That of the bare install, with human output beginning with a
   line naming the manifest and the references removed, and `--json` carrying
   `unsaved`: the array of references removed. The skills removed are in
-  `removed`, as for any bare install.
+  `removed`, as for any bare install. Both formats mask credentials in
+  the references (§8.2).
 
 **Several manifests in one repository.** A repository may hold more than
 one project, each with its own `.crewrc` in its own directory. A bare install
@@ -1616,9 +1631,10 @@ current directory; with none there either, it is the `usage_error` above.
   the command fails with that error and the manifests after it are not
   applied; what earlier ones did stands.
 - **Flags** apply to every manifest in the run, `--latest` and `--dry-run`
-  included. Under `--latest`, a source and ref that several manifests name
-  is looked up on its remote once per command, so all of them move to the
-  same commit. Spellings of one repository that §5.4 treats as the same are
+  included. Under `--latest`, lines naming the same repository and ref
+  share one lookup per command, including within a single manifest.
+  A separate command always gets its own lookups. All
+  such lines move to the same commit. Spellings of one repository that §5.4 treats as the same are
   one source here; different refs of it are looked up separately. `--save` is the exception: it edits one manifest and installs
   that one project only.
 - **Output.** When the governing manifest is the only one applied, output is
@@ -2338,6 +2354,10 @@ last-run timestamp and exit status. Backend stdout/stderr may also be
 appended to the same log when the platform scheduler supports it.
 
 #### macOS launchd backend
+
+On macOS, scheduled updates can also find GitHub CLI at the standard
+Homebrew locations when it is absent from launchd's PATH (§17.1).
+This applies to existing agents without rewriting their plist.
 
 **The launchd plist MUST be written to `~/Library/LaunchAgents/sh.crew.autoupdate.plist`** with the following minimum shape:
 
@@ -3319,6 +3339,51 @@ The following are deliberately **not** specified. Implementations may choose fre
   stalls. Git commands that only touch local files have no deadline.
   `CREW_GIT_TIMEOUT_SECONDS` set to a positive number of seconds replaces
   the limit; any other value leaves the default.
+
+  **GitHub authentication.** For HTTPS remotes, check the destination
+  after git applies any URL rewrite. If it is HTTPS on `github.com` at
+  the default port and neither URL includes userinfo, Homecrew lets git
+  use its configured credentials with terminal credential prompts disabled.
+  This covers cloning, fetching and remote ref lookups, including the
+  `@owner/repo` and `gh:owner/repo` shorthands. If git reports it could
+  not prompt for missing GitHub credentials and GitHub CLI (`gh`) is
+  available, retry the same operation once. Look for `gh` on PATH first.
+  For scheduled macOS updates only, also check `/opt/homebrew/bin/gh`
+  and `/usr/local/bin/gh` in that order. Run the resolved executable
+  only if it is in a standard Homebrew bin or gh Cellar directory.
+  The file and its parent directories must belong to the current user
+  or root. Reject group or other write access, except that the macOS
+  admin group may write to directories.
+  Leave PATH unchanged. Use only `gh auth git-credential`
+  as the git credential helper for HTTPS on github.com for that attempt.
+  Each git invocation has the deadline above. Never obtain a token in
+  Homecrew, change persistent git settings or change the source URL.
+
+  GitHub CLI is optional. Rejected credentials, permission errors, network
+  failures and timeouts do not trigger a retry. Preserve the final failure
+  and the existing error contract (§13). For missing or rejected GitHub
+  HTTPS credentials, identify the authentication problem and offer GitHub
+  CLI and SSH guidance in the human error's Next step (§13). Tap refresh
+  failures carry explicit remedies as in §10.1, including repeated rows
+  for the same repository. Human tap update, update and outdated
+  diagnostics show the redacted failure message even without a remedy.
+  Append the remedy when present. With `crew tap update --quiet`,
+  report each failed tap on stderr with its code, message and any remedy.
+  Explicit URL credentials, SSH and other hosts keep their existing git behavior.
+  If explicit credentials are incomplete or rejected, explain how to
+  correct the URL or rewrite. Configuring Git to use GitHub CLI is optional.
+  Search warnings for uncloned taps include the diagnosis and remedy.
+  Within a command, share a failed authentication for the same missing
+  clone. If a clone exists, check each requested revision locally first.
+  A fetch covers the repository, so reuse its authentication failure
+  across missing revisions, including after an update or outdated refresh.
+  Search still warns for each affected tap.
+  When authentication prevents reading a configured tap, still try
+  the other taps and namespaces (§8.3). On a final bare-name or
+  two-segment miss, keep `invalid_ref`, name the taps that could not
+  be searched and explain how to restore access. Requested revisions
+  follow the same rule, while a missing revision in the named tap
+  keeps its original error.
 - `launchctl` on macOS (present on all supported macOS hosts).
 - `systemctl` with user-service support on Linux, only for `crew autoupdate`.
 
@@ -3385,9 +3450,9 @@ Implementations and test suites refer to criteria by ID.
 | C-REF-25 | §8.2 | GitLab `/-/tree/`, `/-/blob/`, `/-/commit/`, and `/-/tags/` URLs (including nested groups and self-hosted hosts) are parsed by the same rules as C-REF-23/24. Bitbucket `/commits/` yields ref only; Bitbucket `/src/` strips a trailing `SKILL.md` and otherwise treats the leaf as a directory (it does not reject non-`SKILL.md` files the way C-REF-24 does, because `src/` is used for both). |
 | C-REF-26 | §8.2 | A `?query`, `#fragment`, or trailing `/` is dropped from any `http(s)` git URL and a leading `www.` is dropped from the host; an explicit `@<ref>` or `//<subpath>` tail appended to a browser URL overrides the browser-derived value. |
 | C-REF-27 | §16.3 | `crew tap add` accepts a browser URL; a derived or explicit ref of `main`/`master` is dropped, any other ref is a `usage_error`. |
-| C-REF-28 | §8.2, §13 | A reference echoed back in an error message or `--json` payload has its URL userinfo and credential-bearing query values redacted; the secret never appears on stdout or stderr. |
+| C-REF-28 | §8.2, §13 | A reference echoed back in an error message or `--json` payload has its URL userinfo and credential-bearing query values redacted. Omit fragments from repository shorthands, including those echoed by git. No secret appears on stdout or stderr. |
 | C-REF-29 | §8.2 | URL userinfo is preserved in the resolved clone URL (`https://user:token@host/o/r/tree/main/py` keeps its credentials), and is not mistaken for an `@<ref>` delimiter. |
-| C-REF-30 | §8.2, §13 | `?query` and `#fragment` text is discarded before grammar parsing, so it cannot supply an `@<ref>` or `//<subpath>`; an explicit `@<ref>` may contain `/` (`@feature/foo//python`); an `http(s)` URL too malformed to parse is `invalid_ref` (exit 4). |
+| C-REF-30 | §8.2, §13 | `?query` and `#fragment` text is discarded before grammar parsing, so it cannot supply an `@<ref>` or `//<subpath>`. Reject shorthands combining either suffix with a revision or subpath delimiter in either order. An explicit `@<ref>` may contain `/` (`@feature/foo//python`). An `http(s)` URL too malformed to parse is `invalid_ref` (exit 4). |
 | C-REF-31 | §8.2, §8.5 | `github.com/o/r`, `www.github.com/o/r`, `gitlab.com/o/r`, `git.example.com:8443/o/r`, and `github.com/o/r/tree/main/path` are parsed as git sources exactly as their `https://`-prefixed forms would be. |
 | C-REF-32 | §8.2, §8.5 | `core/python-testing` remains a tap source; `a.b` and `a.b/c` are not scheme-less hosts and produce `invalid_ref`. |
 | C-REF-32a | §8.2 | A scheme-less argument whose first segment is not a bare `<host>[:<port>]` is not a git source: `github.com@evil.example/o/r`, `github.com:443@evil.example/o/r`, and `github.com:abc/o/r` all produce `invalid_ref` (exit 4) and MUST NOT clone from the trailing host or surface a native URL-parsing error. |
@@ -3475,6 +3540,12 @@ Implementations and test suites refer to criteria by ID.
 | C-INST-24 | §5.2, §9 | Human `crew install` output escapes C0, DEL, and C1 control characters as `\xNN` in every echoed filesystem path — the project directory shown for a project-scope install and each per-agent install path, for both fresh and already-installed skills — so a crafted directory name cannot forge or reposition terminal output. `--json` values are unchanged. |
 | C-INST-25 | §5.2, §9 step 11 | `crew install --quiet` that exits non-zero reports on stderr each skill that failed validation (its path, error code, and message) and each agent a skill could not be installed into (skill, agent, error code, and message), and prints no human output on stdout (`--quiet --json` still prints its JSON). A quiet install in which nothing failed adds no such line, and without `--quiet` stderr carries none. |
 | C-INST-26 | §17.1, §13 | A `git` command that talks to a remote (clone, fetch, or asking a remote about a ref) and is still running at the deadline (600 seconds, or `CREW_GIT_TIMEOUT_SECONDS` seconds when that is a positive number) is stopped. `crew install` of a git source whose clone stalls past the deadline fails with `source_unreachable`, exit 5, with a message saying git did not finish within the limit, and installs nothing. |
+| C-INST-27 | §17.1 | An eligible GitHub HTTPS clone, fetch or remote lookup first uses git without terminal credential prompts. Only missing credentials with `gh` available trigger one retry using only the GitHub CLI helper, without changing Git settings or source identity. |
+| C-INST-28 | §17.1 | Determine the HTTPS destination after git URL rewrites. Explicit credentials, SSH, other hosts, nondefault GitHub ports and unrelated failures get no fallback. |
+| C-INST-29 | §17.1, §13 | Missing and rejected GitHub HTTPS credentials have distinct diagnostics with GitHub CLI and SSH guidance, including incomplete or rejected explicit credentials. Keep the final failure and redact secrets. |
+| C-INST-30 | §9.2, §17.1 | Under `--latest`, lines naming the same repository and ref share the lookup and any retry within one command. |
+| C-INST-31 | §16.3, §16.6, §17.1 | Tap refresh failures and search warnings retain authentication guidance for each affected tap. Human refresh output shows the redacted error even when no remedy is available. |
+| C-INST-32 | §8.3, §17.1 | Within one command, share authentication failures for a missing clone or a failed fetch of the same repository, checking each revision locally first. An inaccessible tap does not hide a healthy match, and a final bare-name or two-segment miss reports the access problem. |
 
 #### C-NS: Namespaces (§8.3, §9 step 5)
 
@@ -3755,6 +3826,7 @@ Implementations and test suites refer to criteria by ID.
 | C-AUTO-09 | §10.2 | On macOS, `crew autoupdate enable` writes an attribution bundle at `~/.crew/Homecrew.app/Contents/Info.plist` with `CFBundleIdentifier = sh.crew.autoupdater` and `CFBundleDisplayName = "Homecrew Skill Autoupdate"`. |
 | C-AUTO-10 | §10.2 | On macOS, the plist carries an `AssociatedBundleIdentifiers` array containing `sh.crew.autoupdater`. |
 | C-AUTO-11 | §10.2 | `crew autoupdate enable --dry-run` and `disable --dry-run` name the scheduler files they would touch, invoke no scheduler, and leave config and scheduler files unchanged. |
+| C-AUTO-12 | §10.2, §17.1 | Only scheduled macOS updates may use a Homebrew GitHub CLI outside PATH, subject to §17.1. The job’s PATH stays unchanged. |
 
 #### C-SELF: Self-update (§10.3, §10.4)
 
@@ -3844,7 +3916,7 @@ Implementations and test suites refer to criteria by ID.
 | C-RC-06 | §9.2 | Bare `crew install` with no manifest at or above the working directory, and none in a directory beneath it that the command would apply, is a `usage_error`, exit 4, whose message mentions `.crewrc`. |
 | C-RC-07 | §9.2 | A manifest above a repository root does not govern that repository, whether the root's `.git` entry is a directory or a file: bare `crew install` inside the repository is a `usage_error` and installs nothing. |
 | C-RC-08 | §9.2 | A directory named `.crewrc` is not a manifest. A symbolic link named `.crewrc` is not a manifest, and its target's contents never appear in output. |
-| C-RC-09 | §9.2, §13 | An invalid manifest fails with `manifest_invalid`, exit 4, with `details` carrying `file`, `line`, and `ref`; none of its lines is installed, including valid ones. |
+| C-RC-09 | §9.2, §13 | An invalid manifest fails with `manifest_invalid`, exit 4, with `details` carrying `file`, `line`, and `ref`. This includes ambiguous shorthands (§8.2). Omit shorthand queries and fragments from diagnostics. Even valid lines stay uninstalled. |
 | C-RC-10 | §9.2 | Bare `crew install --scope user` is a `usage_error` and installs nothing; bare `crew install --scope project` behaves as bare `crew install`. |
 | C-RC-11 | §9.2 | Bare `crew install` with `--recursive`, `--tap`, `--bundle`, or `--skill` is a `usage_error` and installs nothing. |
 | C-RC-12 | §9.2 | `crew install <ref>` never reads a manifest: with an invalid `.crewrc` in the working directory it installs `<ref>` at the requested scope and succeeds. |
@@ -3886,11 +3958,11 @@ Implementations and test suites refer to criteria by ID.
 | C-RC-48 | §9.3 | Under `--latest`, a line pinned to a full commit and a path line are not moved and get no lock entry; a line naming an abbreviated commit keeps the commit it is locked to; and when nothing has moved, nothing is installed and neither the lockfile nor `state.json` is rewritten. |
 | C-RC-49 | §9.3, §5.2 | `--latest` with a reference on the command line, positional or `--from-git`, is a `usage_error`. `--latest --dry-run` reports the skills that would move and writes neither skills, the lockfile, nor state. |
 | C-RC-50 | §9.3 | Under `--latest`, an unreachable source fails the command with `source_unreachable` and leaves the installed skills and the lockfile unchanged. With no active agent and no `--agent`, it exits 0 with `no_agents: true` without contacting any source; with `--agent` it remains `no_agents`. |
-| C-RC-51 | §9.2 | `crew install --save <ref>` appends the reference to the governing `.crewrc`, leaving its other lines and comments as they were, installs it, marks it `manifest_owned`, and records it in the lockfile; `--json` carries it in `saved`. With no manifest, one is created in the current directory. `--from-git <value>` is saved as the git reference it names. |
+| C-RC-51 | §9.2 | `crew install --save <ref>` appends the reference to the governing `.crewrc`, leaving its other lines and comments as they were, installs it, marks it `manifest_owned`, and records it in the lockfile. `--json` carries it in `saved`. With no manifest, one is created in the current directory. `--from-git <value>` is saved as the git reference it names. Displayed references omit URL fragments, including those in shorthands. |
 | C-RC-52 | §9.2 | Under `--save`, a path given from a subdirectory is written relative to the manifest's directory and no manifest is created in the subdirectory. A reference already listed is not written again: the file is byte-for-byte unchanged and `saved` is empty. |
 | C-RC-53 | §9.2 | Under `--save`, a tap skill name, a path outside the project, an absolute path, or a malformed reference fails with `manifest_invalid` without modifying or creating `.crewrc`. When the install that follows fails (an unreachable source, a skill that fails validation), `.crewrc` is restored byte-for-byte, or removed if the run created it, and stderr says it was left as it was. |
 | C-RC-54 | §9.2 | `--save` with `--dry-run`, with `--scope user`, with `--recursive`, with `--latest`, or with no reference is a `usage_error` and leaves `.crewrc` unchanged. |
-| C-RC-55 | §9.2 | `crew uninstall --save <ref>` (and `crew remove --save <ref>`) deletes that line from the governing `.crewrc`, leaving its other lines and comments as they were, uninstalls the skill the line brought in, and drops its lockfile entry; `--json` carries the reference in `unsaved` and the skill in `removed`. A path given from a subdirectory matches the line written relative to the manifest. |
+| C-RC-55 | §9.2 | `crew uninstall --save <ref>` (and `crew remove --save <ref>`) deletes that line from the governing `.crewrc`, leaving its other lines and comments as they were, uninstalls the skill the line brought in, and drops its lockfile entry. `--json` carries the reference in `unsaved` and the skill in `removed`. A path given from a subdirectory matches the line written relative to the manifest. Displayed references omit URL fragments, including those in shorthands. |
 | C-RC-56 | §9.2 | Under `crew uninstall --save`, a reference that is not a line of the manifest, including a skill name, is a `usage_error` listing it in `details.refs` exactly as typed (C-REF-28 does not apply to this list), and neither `.crewrc` nor any skill changes even when other references given do match. When the removal that follows aborts, the command exits 1, `.crewrc` and `.crewrc.lock` are restored byte-for-byte, and stderr says it was left as it was. |
 | C-RC-57 | §9.2 | `crew uninstall --save` with `--dry-run`, `--scope user`, `--all`, `--prune`, `--agent`, with no reference, or with no manifest governing the current directory is a `usage_error`; `.crewrc` is unchanged and none is created. |
 | C-RC-58 | §9.2 | In a git repository with a `.crewrc` at the root and in two directories beneath it, bare `crew install` at the root installs each project's skills under that project's own directory, marks each `manifest_owned`, and writes each project's lockfile beside its manifest. `--json` carries the root's result at the top level and the others in `nested`, in path order, each with its `manifest_path`; human output reports each under its manifest's path. With no manifest at the root, the manifests beneath are still applied, all in `nested`. |

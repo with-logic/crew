@@ -470,13 +470,12 @@ workflows. A few things that are particular to Homecrew:
 - **Private-first.** Homecrew clones taps with whatever git credentials are on
   the machine — SSH, GitHub tokens, Enterprise hosts. No hosted middleman.
 
-**How does Homecrew work with a private team skills repo?** Same as any private
-git repo you clone. Add it as a tap: `crew tap add git@github.com:acme/skills.git`.
-Homecrew uses whatever credentials your git already has — SSH keys, personal
-access tokens, GitHub Enterprise hosts. Nothing gets uploaded anywhere;
-there's no intermediary registry. Every `main`-merge automatically becomes
-installable team-wide. Pair it with `crew autoupdate enable` and everyone
-stays in sync without thinking about it.
+**How does Homecrew work with a private team skills repo?** Run
+`crew install @acme/skills` to install all your team's skills from GitHub.
+Homecrew uses the credentials you already have. Your repo stays private.
+
+Run `crew update` to pick up your team's latest changes, or
+`crew autoupdate enable` to get them automatically.
 
 **How do I give everyone on a project the same skills?** Check in a `.crewrc`
 at the top of the project: one skill reference per line. `crew install` with

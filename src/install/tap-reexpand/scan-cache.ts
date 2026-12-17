@@ -15,8 +15,8 @@ import { CrewError } from "../../core/errors.ts";
 import type { TapConfig } from "../../core/types.ts";
 import { loadSkill } from "../../skill/load.ts";
 import { acquireTap } from "../../sources/acquire/index.ts";
-import type { PreparedSources } from "../../sources/acquire/revision.ts";
-import type { GitDiscoveryWarnings } from "../../sources/discovery.ts";
+import type { GitRevisionResolver } from "../../sources/acquire/revision.ts";
+import type { GitDiscoveryState } from "../../sources/discovery.ts";
 import { isGistTap } from "../../sources/gist.ts";
 import { isSourceReadFailure } from "../../util/source-read.ts";
 import { type CurrentTapCatalog, currentTapChildren } from "../tap-children.ts";
@@ -44,8 +44,8 @@ export interface TapScanCache {
 }
 
 export function makeTapScanCache(
-  prepared?: PreparedSources,
-  discovery?: GitDiscoveryWarnings,
+  prepared?: GitRevisionResolver,
+  discovery?: GitDiscoveryState,
 ): TapScanCache {
   const acquisitions = new Map<string, AcquiredTapScan>();
   const childScans = new Map<string, CurrentTapCatalog | CrewError>();

@@ -169,7 +169,7 @@ export const installHelp: CommandHelp = {
     "Known-tap suggestions are local hints. Homecrew won't clone or add the suggested tap until you run the shown `crew tap add` command.",
     "How Homecrew tells names apart: a plain word is a skill name. Paths start with `./`, `../`, `/`, or `~`. Git URLs start with `https://`, `git@`, `ssh://`, `file://`, `gh:`, `gl:`, `bb:`, `@<owner>/<repo>`, or a host name with a dot in it (`github.com/<owner>/<repo>`). Anything containing `//` is always treated as a git reference (that's the subfolder syntax). A plain `<owner>/<repo>` is read as `<tap>/<skill>` — if you meant a GitHub repo, put an `@` in front.",
     "Browser links: a `/tree/<branch>/<folder>` link becomes `@<branch>//<folder>`, and a `/blob/.../SKILL.md` link points at the skill's folder. The first segment after `tree/` is taken as the branch, so for a branch name with a `/` in it use the explicit form instead — `crew install https://github.com/acme/skills@feature/new-api//python` installs the `python` folder from the `feature/new-api` branch.",
-    "Private repos: a URL with credentials in it (`https://<user>:<token>@host/...`) works, and Homecrew never prints the token back at you — it's masked in every message and in `--json` output.",
+    "For private repos, use the same URL you'd use with `git clone`. Homecrew uses your existing git credentials.",
     "Folder names containing `@`: write the version first. `gh:acme/skills@main//skills/foo@bar` installs the `skills/foo@bar` folder from `main`, because a version spelled before the subfolder stops Homecrew looking for one at the end.",
   ],
   seeAlso: ["uninstall", "update", "info", "search"],

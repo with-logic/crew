@@ -24,7 +24,7 @@ import { tapClonePath } from "../../core/repo-path.ts";
 import type { Config, GitSource, PathSource, SkillMetadata, TapConfig } from "../../core/types.ts";
 import { hasSkillMd, loadSkill, loadSkillName } from "../../skill/load.ts";
 import { tapRootDir } from "../../sources/acquire/index.ts";
-import type { GitDiscoveryWarnings } from "../../sources/discovery.ts";
+import type { GitDiscoveryState } from "../../sources/discovery.ts";
 import { isGistTap } from "../../sources/gist.ts";
 import { isSourceDirectory, listSourceDirectory } from "../../sources/read.ts";
 import { attributeRef } from "../tap-attribution.ts";
@@ -54,7 +54,7 @@ export function findSiblingDep(
   depName: string,
   home: string,
   config: Config,
-  discovery?: GitDiscoveryWarnings,
+  discovery?: GitDiscoveryState,
 ): SiblingHit | null {
   const tapClone = tapClonePath(parent.tap, home);
   const tapRoot = tapRootDir(tapClone, parent.tap);

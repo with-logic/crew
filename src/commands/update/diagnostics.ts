@@ -1,10 +1,26 @@
 /** Safe display fields and error projections for update diagnostics (§5.2, §10.1, §13). */
 
 import { displayText } from "../../refs/display-url.ts";
+import { withRemedy } from "../../util/error-remedy.ts";
 import { sanitizeLine } from "../../util/redact.ts";
+import type { Styler } from "../../util/term.ts";
 import { failureLine } from "../failure-line.ts";
+import type { TapRefreshRow } from "../tap/refresh.ts";
 import { projectTag } from "./location.ts";
 import type { UpdatePlan } from "./plan.ts";
+
+/** A failed tap refresh has the same diagnosis in update and outdated (§17.1). */
+export function tapRefreshWarning(
+  { name, error }: Extract<TapRefreshRow, { kind: "failed" }>,
+  style: Styler,
+): string[] {
+  const lines = [
+    `${style.symbol("warn")} couldn't refresh tap ${style.bold(displayField(name))} ${style.dim(`(${error.code})`)}`,
+  ];
+  const detail = withRemedy(error.message, error);
+  if (detail) lines.push(style.dim(`  ${detail}`));
+  return lines;
+}
 
 /** The caller owns the quiet/hard-failure gate; rendering never changes severity or raw rows. */
 export function renderQuietUpdateErrors(
@@ -47,7 +63,9 @@ export function renderQuietUpdateErrors(
   }
   for (const row of plan.tapRows) {
     if (row.kind === "failed" && namedTaps.has(row.name))
-      lines.push(failureLine(`tap ${row.name}`, row.error.code, row.error.message));
+      lines.push(
+        failureLine(`tap ${row.name}`, row.error.code, row.error.message, row.error.remedy),
+      );
   }
   return lines;
 }

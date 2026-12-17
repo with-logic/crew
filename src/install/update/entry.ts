@@ -13,7 +13,7 @@
 import type { TargetBaseFailures } from "../../agents/target-lock/index.ts";
 import type { CrewError } from "../../core/errors.ts";
 import type { Config, StateEntry, StateFile } from "../../core/types.ts";
-import type { PreparedSources } from "../../sources/acquire/revision.ts";
+import type { GitRevisionResolver } from "../../sources/acquire/revision.ts";
 import { upsertEntry } from "../../state/load.ts";
 import { explicitRemedy } from "../../util/error-remedy.ts";
 import { hasExportCleanupFailure } from "../../util/export-cleanup.ts";
@@ -35,7 +35,7 @@ export function updateOneEntry(
   fallbackCwd: string,
   dryRun: boolean = false,
   baseFailures?: TargetBaseFailures,
-  prepared?: PreparedSources,
+  prepared?: GitRevisionResolver,
 ): { row: UpdateRow; updatedState: StateFile; bumpHardFailure: boolean } {
   try {
     const selectedEntry = entryWithGistFilename(entry, config);

@@ -99,8 +99,8 @@ describe("the deadline on git commands that talk to a remote", () => {
     const fetched = optionsGiven("fetch", () => fetchRefs(clone));
     const asked = optionsGiven("ls-remote", () => remoteCommitOf(url, null));
 
-    expect(cloned).toEqual([{ talksToRemote: true }]);
-    expect(fetched).toEqual([{ cwd: clone, talksToRemote: true }]);
-    expect(asked).toEqual([{ talksToRemote: true }]);
+    expect(cloned).toEqual([{ talksToRemote: true, throwOnError: false }]);
+    expect(fetched).toEqual([{ cwd: clone, talksToRemote: true, throwOnError: false }]);
+    expect(asked).toEqual([{ talksToRemote: true, throwOnError: false }]);
   });
 });

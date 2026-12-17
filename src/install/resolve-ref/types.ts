@@ -13,11 +13,13 @@ export type SpecificKindHint = "tap" | "namespace" | "skill";
 export type KindHint = SpecificKindHint | "non-tap" | null;
 
 /**
- * Already-materialized root directories, keyed by tap name. A
- * ref-carrying reference exports its commit first and passes the result
- * here, so resolution reads the requested commit rather than the shared
- * clone's checked-out revision (§9 step 3).
+ * Exported roots and acquisition failures by tap for one requested revision.
+ * Only the exported roots describe that revision (§9 step 3). A missing
+ * root can still explain a final miss after the other taps are searched.
  */
-export type TapRoots = Readonly<Record<string, string | undefined>>;
+export interface TapRootResolution {
+  readonly paths?: Readonly<Record<string, string | undefined>>;
+  readonly acquisitionFailures?: ReadonlyMap<string, unknown>;
+}
 
 export type NonTapNameCandidate = Exclude<NameCandidate, { readonly kind: "tap" }>;

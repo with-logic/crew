@@ -30,6 +30,16 @@ function firstUndisplayableQueryValueStart(
   return undefined;
 }
 
+/** Quotes and spaces in a Git path cannot establish where a private fragment ends. */
+function firstUrlFragment(text: string): number {
+  if (!text.includes("#")) return Number.POSITIVE_INFINITY;
+  const start = text.search(
+    /:\/\/|(?:^|[\s`'"(<])(?:@|gh:|gl:|bb:|(?:[a-z0-9-]+\.)+[a-z0-9-]+(?::\d+)?\/)/i,
+  );
+  const fragment = start < 0 ? -1 : text.indexOf("#", start);
+  return fragment < 0 ? Number.POSITIVE_INFINITY : fragment;
+}
+
 function schemeSpans(text: string): SchemeSpan[] {
   const spans: SchemeSpan[] = [];
   let start = -1;
@@ -63,7 +73,7 @@ export function redactDiagnostic(
   const queryStart =
     firstUndisplayableQueryValueStart(text, displayableParams) ?? Number.POSITIVE_INFINITY;
   const httpStart = firstMalformedHttpStart(text) ?? Number.POSITIVE_INFINITY;
-  const redactionStart = Math.min(queryStart, httpStart);
+  const redactionStart = Math.min(queryStart, httpStart, firstUrlFragment(text));
   const visible = text.slice(0, redactionStart);
   // Original authority context prevents clipping from turning hidden userinfo into a host (§13).
   const spans = schemeSpans(text);

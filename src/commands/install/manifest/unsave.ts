@@ -13,6 +13,7 @@ import { CrewError } from "../../../core/errors.ts";
 import { MANIFEST_FILENAME, removeManifestLines } from "../../../manifest/index.ts";
 import { safePath } from "../../../util/redact.ts";
 import type { CommandContext, CommandOutput } from "../../types.ts";
+import { displayManifestRef } from "./display-ref.ts";
 import {
   installFromEditedManifest,
   manifestLineFor,
@@ -77,10 +78,11 @@ export function unsaveThenInstall(
   );
   // stderr is not printed under `--json`, where an empty `unsaved` says the same.
   if (!succeeded) return { ...output, json: { ...(output.json as object), unsaved: [] } };
-  const summary = `Removed from ${safePath(file)}: ${edit.changedRefs.map((ref) => safePath(ref)).join(", ")}`;
+  const unsaved = edit.changedRefs.map(displayManifestRef);
+  const summary = `Removed from ${safePath(file)}: ${unsaved.join(", ")}`;
   return {
     ...output,
     human: [summary, "", ...(output.human ?? [])],
-    json: { ...(output.json as object), unsaved: edit.changedRefs },
+    json: { ...(output.json as object), unsaved },
   };
 }

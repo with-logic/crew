@@ -2,6 +2,7 @@
 
 import { CrewError } from "../../core/errors.ts";
 import { fetchRefs } from "../../git/repo/index.ts";
+import { type GitHubAuthError, shareAuthFailure } from "../../git/repo/operation.ts";
 import { resolveRef } from "../../git/repo/refs.ts";
 
 /**
@@ -17,12 +18,17 @@ import { resolveRef } from "../../git/repo/refs.ts";
  * read from the object database, and the shared clone's working tree
  * must stay where concurrent readers expect it (§9 step 3).
  */
-export function resolveRefFetchingIfNeeded(clonePath: string, ref: string): string {
+export function resolveRefFetchingIfNeeded(
+  clonePath: string,
+  ref: string,
+  fetchAuthFailures?: Map<string, GitHubAuthError>,
+): string {
   try {
     return resolveRef(clonePath, ref);
   } catch (err) {
     if (!(err instanceof CrewError && err.code === "ref_not_found")) throw err;
-    fetchRefs(clonePath);
+    // A fetch covers the whole repository. Only reuse its failure after the local lookup.
+    shareAuthFailure(fetchAuthFailures, clonePath, () => fetchRefs(clonePath));
     return resolveRef(clonePath, ref);
   }
 }

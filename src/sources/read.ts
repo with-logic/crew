@@ -11,13 +11,13 @@ import {
   readSourceFile,
   sourceReadFailure,
 } from "../util/source-read.ts";
-import type { GitDiscoveryWarnings } from "./discovery.ts";
+import type { GitDiscoveryState } from "./discovery.ts";
 
 /** Missing paths are absent; inaccessible source directories are operational failures. */
 export function isSourceDirectory(
   path: string,
   followSymlinks = true,
-  discovery?: GitDiscoveryWarnings,
+  discovery?: GitDiscoveryState,
 ): boolean {
   try {
     const entry = followSymlinks ? statSync(path) : lstatSync(path);

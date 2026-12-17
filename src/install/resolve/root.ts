@@ -14,7 +14,8 @@
 import type { Config, ResolvedSkill, TapConfig } from "../../core/types.ts";
 import { parseRef } from "../../refs/parse.ts";
 import { withAcquiredTap } from "../../sources/acquire/index.ts";
-import type { GitDiscoveryWarnings } from "../../sources/discovery.ts";
+import { revisionResolverForDiscovery } from "../../sources/acquire/revision.ts";
+import type { GitDiscoveryState } from "../../sources/discovery.ts";
 import type { SkippedSkill } from "../../sources/expand.ts";
 import type { KindHint } from "../resolve-ref/index.ts";
 import { attributeRef } from "../tap-attribution.ts";
@@ -30,7 +31,7 @@ export function enqueueRoot(
   kindHint: KindHint,
   recursive: boolean,
   requireTap: (tap: TapConfig) => void,
-  discovery?: GitDiscoveryWarnings,
+  discovery?: GitDiscoveryState,
 ): { items: PendingItem[]; config: Config; skipped: readonly SkippedSkill[] } {
   const source = parseRef(raw, cwd);
 
@@ -45,19 +46,24 @@ export function enqueueRoot(
   const attrib = attributeRef(source, config, recursive ? "recursive" : undefined);
   requireTap(attrib.tap);
   const requestedRef = sourceRequestedRef(source);
-  const expansion = withAcquiredTap(attrib.tap, requestedRef, home, (acquired) =>
-    expandSkillsAsItems(
-      acquired.rootDir,
-      attrib.tap,
-      "",
-      acquired.resolvedSha,
-      requestedRef,
-      acquired.pinned,
-      true,
-      true,
-      home,
-      discovery,
-    ),
+  const expansion = withAcquiredTap(
+    attrib.tap,
+    requestedRef,
+    home,
+    (acquired) =>
+      expandSkillsAsItems(
+        acquired.rootDir,
+        attrib.tap,
+        "",
+        acquired.resolvedSha,
+        requestedRef,
+        acquired.pinned,
+        true,
+        true,
+        home,
+        discovery,
+      ),
+    revisionResolverForDiscovery(home, discovery),
   );
   return { items: expansion.items, config: attrib.config, skipped: expansion.skipped };
 }

@@ -24,6 +24,7 @@ import { toPosix, writeText } from "../../../util/fs.ts";
 import { safePath } from "../../../util/redact.ts";
 import type { CommandContext, CommandOutput } from "../../types.ts";
 import { normalizeFromGit } from "../from-git.ts";
+import { displayManifestRef } from "./display-ref.ts";
 
 export function wantsSave(ctx: CommandContext): boolean {
   return Boolean(ctx.flags.extras["save"]);
@@ -176,11 +177,11 @@ export function saveThenInstall(
   );
   // stderr is not printed under `--json`, where an empty `saved` says the same.
   if (!succeeded) return { ...output, json: { ...(output.json as object), saved: [] } };
-  const added = edit.changedRefs;
+  const added = edit.changedRefs.map(displayManifestRef);
   const alreadyListed = refsToSave.length === 1 ? "that reference" : "those references";
   const summary =
     added.length > 0
-      ? `Added to ${safePath(file)}: ${added.map((ref) => safePath(ref)).join(", ")}`
+      ? `Added to ${safePath(file)}: ${added.join(", ")}`
       : `${safePath(file)} already lists ${alreadyListed}.`;
   return {
     ...output,

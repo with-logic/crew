@@ -12,7 +12,7 @@ import { columns, plural } from "../../util/format.ts";
 import { sanitizeLine } from "../../util/redact.ts";
 import type { Styler } from "../../util/term.ts";
 import type { TapRefreshRow } from "../tap/refresh.ts";
-import { displayField } from "./diagnostics.ts";
+import { displayField, tapRefreshWarning } from "./diagnostics.ts";
 import { projectTag } from "./location.ts";
 import { formatRowParts, groupAdditions, nameCell } from "./rows.ts";
 import { formatTotals, tally } from "./totals.ts";
@@ -40,15 +40,11 @@ export function renderUpdate(input: RenderUpdateInput, style: Styler): string[] 
   // Tap refresh warnings first so users see network issues up top.
   for (const tr of input.tapRows) {
     if (tr.kind === "failed") {
-      const code = tr.error?.code ?? "unreachable";
-      lines.push(
-        `${style.symbol("warn")} couldn't refresh tap ${style.bold(displayField(tr.name))} ${style.dim(`(${code})`)}`,
-      );
-      lines.push(
-        style.dim(
-          `  using the last-fetched copy; try \`crew tap update ${displayField(tr.name)}\` later`,
-        ),
-      );
+      lines.push(...tapRefreshWarning(tr, style));
+      const retry = tr.error.remedy
+        ? ""
+        : `; try \`crew tap update ${displayField(tr.name)}\` later`;
+      lines.push(style.dim(`  using local data where available${retry}`));
     }
   }
   if (lines.length > 0) lines.push("");
