@@ -21,10 +21,11 @@ useGitHubFixture();
 test.each([
   ["", "", "clone"],
   ["@v1", "@v1", "clone"],
+  ["@v1", "@v2", "clone"],
   ["@v1", "@v1", "fetch"],
   ["@v1", "@v2", "fetch"],
 ] as const)(
-  "C-INST-32 bare names %s and %s share a failed %s only for matching revisions",
+  "C-INST-32 %s and %s share failed clones by destination and fetches by revision (%s)",
   (ref, otherRef, operation) => {
     const home = makeCrewHome();
     tapWithUrl(home, githubUrl);
@@ -54,7 +55,9 @@ test.each([
       expect(capture.stdout()).toContain("alpha");
       expect(capture.stdout()).toContain("beta");
       expect(attempts.splice(0)).toEqual(
-        ref === otherRef ? [operation, "-c"] : [operation, "-c", operation, "-c"],
+        operation === "clone" || ref === otherRef
+          ? [operation, "-c"]
+          : [operation, "-c", operation, "-c"],
       );
     }
   },
@@ -125,6 +128,7 @@ test("C-INST-32 a local permission error keeps ordinary final-miss guidance", ()
     },
     home,
   );
+  makeSkill(path, "demo", skillFrontmatter({ name: "demo" }));
   chmodSync(path, 0);
   try {
     const capture = captureStreams();

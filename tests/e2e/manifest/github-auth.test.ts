@@ -78,6 +78,7 @@ test("C-INST-30 different refs share one URL probe but get independent remote lo
 });
 
 test.each([
+  "gh:acme/skills@release#1",
   "@acme/skills@release#123//skills/pdf",
   "gh:acme/skills?key=secret//skills/pdf",
   "gh:acme/skills//docs with spaces#access_token=secret//path",
@@ -88,7 +89,8 @@ test.each([
   const lock = serializeLock(new Map(ref.includes("a".repeat(40)) ? [] : [[ref, "a".repeat(40)]]));
   writeFileSync(lockFile(project), lock);
   const attempts = recordMissingCredentials();
-  const result = crew(makeCrewHome(), project, ["install", "--json"]);
+  const result = crew(makeCrewHome(), project, ["install", "--json", "--latest"]);
+  expect(result.code).toBe(4);
   expect(JSON.parse(result.stdout).error.name).toBe("manifest_invalid");
   expect(result.stdout).toContain("locked commit");
   expect(result.stdout).not.toContain("secret");

@@ -18,6 +18,11 @@ export const isolatedConfig = {
   GIT_CONFIG_COUNT: "0",
 } as const;
 
+function restoreEnv(key: string, value: string | undefined): void {
+  if (value === undefined) delete process.env[key];
+  else process.env[key] = value;
+}
+
 /** Install a fake gh and private Git config per test. Return a getter for that test's bin directory. */
 export function useGitHubFixture(): () => string {
   let bin: string;
@@ -29,9 +34,8 @@ export function useGitHubFixture(): () => string {
   });
   afterEach(() => {
     resetGitRunner();
-    process.env["PATH"] = originalPath;
-    if (originalGlobal === undefined) delete process.env["GIT_CONFIG_GLOBAL"];
-    else process.env["GIT_CONFIG_GLOBAL"] = originalGlobal;
+    restoreEnv("PATH", originalPath);
+    restoreEnv("GIT_CONFIG_GLOBAL", originalGlobal);
   });
   return () => bin;
 }

@@ -30,24 +30,14 @@ function firstUndisplayableQueryValueStart(
   return undefined;
 }
 
-/**
- * A Git diagnostic can quote a URL containing an apostrophe or a query.
- * Check the entire token for a fragment before parsing punctuation. A
- * rejected shorthand can also appear verbatim, before URL expansion.
- */
+/** Quotes and spaces in a Git path cannot establish where a private fragment ends. */
 function firstUrlFragment(text: string): number {
   if (!text.includes("#")) return Number.POSITIVE_INFINITY;
-  for (const token of text.matchAll(/\S+/g)) {
-    const at = token[0].indexOf("#");
-    if (at < 1) continue;
-    const prefix = token[0].slice(0, at);
-    if (
-      prefix.includes("://") ||
-      /(?:^|[`'"(<])(?:@|gh:|gl:|bb:|(?:[a-z0-9-]+\.)+[a-z0-9-]+(?::\d+)?\/)/i.test(prefix)
-    )
-      return token.index + at;
-  }
-  return Number.POSITIVE_INFINITY;
+  const start = text.search(
+    /:\/\/|(?:^|[\s`'"(<])(?:@|gh:|gl:|bb:|(?:[a-z0-9-]+\.)+[a-z0-9-]+(?::\d+)?\/)/i,
+  );
+  const fragment = start < 0 ? -1 : text.indexOf("#", start);
+  return fragment < 0 ? Number.POSITIVE_INFINITY : fragment;
 }
 
 function schemeSpans(text: string): SchemeSpan[] {

@@ -1010,9 +1010,12 @@ Rules:
 - A `?query`, `#fragment`, or trailing `/` is dropped from every
   `http(s)` URL, and a leading `www.` is dropped from the host. The
   same query and fragment rules apply to `gh:`, `gl:`, `bb:` and
-  `@owner/repo` shorthands. This
-  happens **before** any `@<ref>` / `//<subpath>` tail is parsed, so
-  text inside a query or fragment is never read as grammar.
+  `@owner/repo` shorthands. Discard them **before** reading an
+  `@<ref>` or `//<subpath>` tail. For shorthands only, reject a line
+  containing both a query or fragment and a revision or subpath
+  delimiter in either order. Earlier versions could read the suffix
+  as part of the revision or path. Never silently select a different
+  branch or install a wider directory.
 - Userinfo (`https://<user>[:<token>]@host/...`) is preserved: an
   authenticated HTTPS URL must still clone. Credentials MUST NOT
   appear in any human message or `--json` payload; implementations
@@ -1442,10 +1445,9 @@ lines is valid and declares no skills.
   path that does not exist cannot be checked this way and is left for the
   install flow to report as a missing source.
 - A line that is not a valid reference under §8.4.
-- A repository shorthand containing both `//` and a query or fragment
-  delimiter (`?` or `#`). Earlier versions could read a different subpath.
-  Reject the line before installing, even with a full commit pin. Explain
-  how to keep the intended subpath using the pinned or locked commit.
+- An ambiguous repository shorthand (§8.2). Reject the line before
+  installing, even with a full commit pin or `--latest`. Explain how
+  to retain the intended path using the pinned or locked commit.
 - A line identical, after trimming, to an earlier reference line.
 
 An invalid manifest fails with `manifest_invalid` (§13). The message MUST name

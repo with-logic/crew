@@ -67,13 +67,6 @@ export function parseManifest({ text, file }: ManifestInput): readonly ManifestE
     const reject = (reason: string): never => {
       throw manifestInvalid({ file, line, ref: shown }, reason);
     };
-    // A v1 lock or full commit pin preserves the revision but not the subpath.
-    // Older parsers allowed ? and # inside a path or before its separator.
-    if (shown !== ref && ref.includes("//")) {
-      reject(
-        "combines a subpath with ? or #. Use the pinned or locked commit and the intended path, for example @owner/repo@<commit>//path.",
-      );
-    }
     const earlier = firstLineOf.get(ref);
     if (earlier !== undefined) reject(`${wrapInBackticks(shown)} repeats line ${earlier}`);
     firstLineOf.set(ref, line);

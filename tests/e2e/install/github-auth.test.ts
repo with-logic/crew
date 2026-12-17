@@ -163,7 +163,7 @@ test.each(["clone", "ls-remote"])(
   (operation) => {
     const home = makeCrewHome();
     const cwd = makeTempDir();
-    const source = "gh:acme/skills@main#access_token=fixture-secret";
+    const source = "gh:acme/skills#access_token=fixture-secret";
     const args = ["install", "--json", "--verbose"];
     if (operation === "ls-remote") {
       writeFileSync(join(cwd, ".crewrc"), `${source}\n`);

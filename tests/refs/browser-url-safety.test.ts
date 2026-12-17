@@ -103,9 +103,16 @@ describe("query and fragment are dropped before grammar parsing", () => {
     "C-REF-30 %s drops shorthand query and fragment before parsing",
     (prefix) => {
       const repo = `${prefix}acme/skills`;
-      for (const suffix of ["#access_token=secret", "?ref=main#@v9//evil", "#secret/a"]) {
-        for (const tail of ["", "@main", "//python", "@main//python"]) {
-          expect(asGit(repo + tail + suffix)).toEqual(asGit(repo + tail));
+      for (const suffix of ["#access_token=secret", "?ref=main", "#secret/a"]) {
+        expect(asGit(repo + suffix)).toEqual(asGit(repo));
+      }
+      for (const tail of ["@release#1", "//python#1", "@main#1//python", "?ref=main#@v9//evil"]) {
+        try {
+          asGit(repo + tail);
+          expect.unreachable("expected an ambiguous shorthand to fail");
+        } catch (error) {
+          expect(error).toBeInstanceOf(CrewError);
+          expect(error).toMatchObject({ code: "invalid_ref", exitCode: 4 });
         }
       }
     },

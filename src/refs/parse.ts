@@ -41,7 +41,17 @@ export function parseRef(raw: string, cwd: string = process.cwd()): Source {
   if (typeof raw !== "string" || raw.trim().length === 0) {
     throw new CrewError("invalid_ref", "no skill reference given");
   }
-  const ref = stripShorthandSuffix(raw.trim());
+  const input = raw.trim();
+  const ref = stripShorthandSuffix(input);
+  // Older versions allowed # in Git refs and paths. Dropping it can change
+  // the requested branch or widen an install even with a pinned commit.
+  if (input !== ref && (input.includes("//") || input.includes("@", 1))) {
+    throw new CrewError(
+      "invalid_ref",
+      `${ref} has an ambiguous revision or path. Remove the query or fragment. In a manifest, keep the intended path and use the pinned or locked commit.`,
+      { ref },
+    );
+  }
 
   // §8.5 precedence: path > explicit URL / shorthand > leading-@ GitHub
   // shorthand > scheme-less host > contains // > tap.

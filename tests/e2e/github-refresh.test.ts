@@ -180,17 +180,20 @@ test("C-INST-32 an unreadable named tap still permits a matching namespace", () 
   expect(capture.stdout()).toContain("demo");
 });
 
-test("C-REF-28 quiet refresh hides a fragment after an apostrophe", () => {
-  const home = makeCrewHome();
-  const url = "https://github.com/acme/it's#access_token=fixture-secret";
-  tapWithUrl(home, url);
-  interceptTransport(() => ({
-    exitCode: 128,
-    stdout: "",
-    stderr: `fatal: cannot access '${url}'`,
-  }));
-  const capture = captureStreams();
-  expect(runCli(["tap", "update", "--quiet"], { home, streams: capture.streams })).toBe(1);
-  expect(capture.stderr()).toContain("source_unreachable");
-  expect(capture.stderr()).not.toContain("fixture-secret");
-});
+test.each(["it's", "my skills", "repo?ref=two words"])(
+  "C-REF-28 quiet refresh hides a fragment in %s",
+  (name) => {
+    const home = makeCrewHome();
+    const url = `https://github.com/acme/${name}#access_token=fixture-secret`;
+    tapWithUrl(home, url);
+    interceptTransport(() => ({
+      exitCode: 128,
+      stdout: "",
+      stderr: `fatal: cannot access '${url}'`,
+    }));
+    const capture = captureStreams();
+    expect(runCli(["tap", "update", "--quiet"], { home, streams: capture.streams })).toBe(1);
+    expect(capture.stderr()).toContain("source_unreachable");
+    expect(capture.stderr()).not.toContain("fixture-secret");
+  },
+);

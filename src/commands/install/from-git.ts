@@ -25,10 +25,14 @@ export function normalizeFromGit(raw: string, cwd: string): string {
   const rewritten = asGithubShorthand(value);
   if (rewritten !== null && isGit(rewritten, cwd)) return rewritten;
   if (isGit(value, cwd)) return value;
+  // A rejected bare owner/repo has no scheme for the URL redactor to recognize.
+  const shown = /^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? raw : raw.split(/[?#]/, 1)[0]!;
   throw new CrewError(
     "invalid_ref",
-    `\`--from-git ${raw}\` isn't a git source — pass a git URL, \`gh:owner/repo\`, \`@owner/repo\`, or \`owner/repo\``,
-    { flag: "from-git", value: raw },
+    shown === raw
+      ? `\`--from-git ${shown}\` isn't a git source — pass a git URL, \`gh:owner/repo\`, \`@owner/repo\`, or \`owner/repo\``
+      : "Invalid `--from-git` reference. Remove the query or fragment and check the repository path.",
+    { flag: "from-git", value: shown },
   );
 }
 
