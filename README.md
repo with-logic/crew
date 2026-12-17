@@ -295,9 +295,8 @@ interpretation.
 - **Review in PRs.** Propose a change to the team's prompt library the same
   way you propose a change to anything else — a branch, a PR, comments,
   squash-merge.
-- **Private by default.** Homecrew tries your git credentials first. For GitHub
-  HTTPS repos, it can also use your GitHub CLI login. Your private repo stays
-  private — Homecrew never phones home.
+- **Private by default.** Homecrew clones taps with whatever git credentials you
+  already have. Your private repo stays private — Homecrew never phones home.
 
 ### Skills per project: `.crewrc`
 
@@ -468,22 +467,15 @@ workflows. A few things that are particular to Homecrew:
 - **Local-edit protection.** Homecrew hashes what it installs and refuses to
   clobber your edits on re-install — so you can tweak a skill in place and
   not lose your work the next time something updates.
-- **Private-first.** Homecrew can use your git credentials or your GitHub CLI
-  login for private repos on github.com. No hosted middleman.
+- **Private-first.** Homecrew clones taps with whatever git credentials are on
+  the machine — SSH, GitHub tokens, Enterprise hosts. No hosted middleman.
 
-**How does Homecrew work with a private team skills repo?** Try
-`crew install @acme/skills`. Both `@acme/skills` and `gh:acme/skills` use
-HTTPS. Homecrew tries your git credentials first. If git needs to ask for
-a username or password on github.com, Homecrew skips the terminal prompt
-and retries once with your GitHub CLI login if `gh` is installed. This
-leaves your git settings alone.
+**How does Homecrew work with a private team skills repo?** Run
+`crew install @acme/skills` to install all your team's skills from GitHub.
+Homecrew uses the credentials you already have. Your repo stays private.
 
-If you use SSH, pass the SSH URL directly with
-`crew install git@github.com:acme/skills.git`. Other hosts, including
-GitHub Enterprise Server, use your usual git setup. Pair the install with
-`crew autoupdate enable` to pick up new skills automatically. For background
-updates, git needs credentials in the scheduler's environment or `gh` on
-the scheduler's `PATH` for github.com.
+Run `crew update` to pick up your team's latest changes, or
+`crew autoupdate enable` to get them automatically.
 
 **How do I give everyone on a project the same skills?** Check in a `.crewrc`
 at the top of the project: one skill reference per line. `crew install` with

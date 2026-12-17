@@ -36,8 +36,8 @@ export const GENERAL = [
             work the next time something updates.
           </li>
           <li>
-            <strong>Private-first.</strong> Homecrew can use your git credentials or your GitHub CLI
-            login for private repos on github.com. No hosted middleman.
+            <strong>Private-first.</strong> Homecrew clones taps with whatever git credentials are
+            on the machine — SSH, GitHub tokens, Enterprise hosts. No hosted middleman.
           </li>
         </ul>
       </>
@@ -66,20 +66,12 @@ export const GENERAL = [
     a: (
       <>
         <p>
-          <code>crew install @acme/skills</code> uses HTTPS. Homecrew tries your git credentials
-          first. If git needs a username or password on github.com, Homecrew skips the terminal
-          prompt and retries once with your GitHub CLI login if <code>gh</code> is installed. Your
-          git settings stay the same.
+          Run <code>crew install @acme/skills</code> to install all your team's skills from GitHub.
+          Homecrew uses the credentials you already have. Your repo stays private.
         </p>
         <p>
-          If you use SSH, pass <code>crew install git@github.com:acme/skills.git</code>. Other
-          hosts, including GitHub Enterprise Server, use your usual git setup.
-        </p>
-        <p>
-          Every <code>main</code>-merge automatically becomes installable team-wide. Pair it with{" "}
-          <code>crew autoupdate enable</code> and every machine pulls approved skill updates on the
-          next interval. For background updates, git needs credentials in the scheduler's
-          environment or <code>gh</code> on its <code>PATH</code> for github.com.
+          Run <code>crew update</code> to pick up your team's latest changes, or{" "}
+          <code>crew autoupdate enable</code> to get them automatically.
         </p>
       </>
     ),
