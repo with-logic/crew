@@ -6,7 +6,7 @@
  */
 
 import { firstMalformedHttpStart } from "../util/malformed-http/index.ts";
-import { redactDetails, redactText, safeUrl, sanitizeBlock, sanitizeLine } from "../util/redact.ts";
+import { redactDetails, redactText, safeUrl, sanitizeBlock } from "../util/redact.ts";
 
 /** References hide all userinfo; progress separately preserves SSH usernames. */
 export function displayUrl(raw: string): string {
@@ -22,16 +22,6 @@ export function displayUrl(raw: string): string {
   } catch {
     return safeUrl(raw);
   }
-}
-
-/** Keep clean manifest lines as written, including host case, ports and local paths (§9.2). */
-export function displayManifestRef(ref: string): string {
-  if (ref.startsWith("./")) return sanitizeLine(ref);
-  if (!ref.includes("://")) return displayText(ref);
-  const url = URL.parse(ref);
-  if (url && !url.username && !url.password && !url.search && !url.hash) return sanitizeLine(ref);
-  // Pasted links may include a token in the fragment, which git never needs.
-  return displayUrl(ref.split("#", 1)[0]!);
 }
 
 /** Keep diagnostic line breaks, escaping every other terminal control. */

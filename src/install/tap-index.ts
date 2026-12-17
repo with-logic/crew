@@ -55,11 +55,11 @@ export interface TapIndex {
 }
 
 /** Resolve a tap's on-disk root, materializing a git clone if needed. */
-export function tapRoot(tap: TapConfig, home: string): string {
+export function tapRoot(tap: TapConfig, home: string, acquire = ensureClone): string {
   if (tap.kind === "git") {
     migrateTapClone(tap, home);
     const tp = tapClonePath(tap, home);
-    ensureClone(tap.url, tp);
+    acquire(tap.url, tp);
     return tapRootDir(tp, tap);
   }
   return tap.path;

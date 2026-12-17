@@ -20,11 +20,11 @@ import {
   parseManifest,
   readFileAt,
 } from "../../../manifest/index.ts";
-import { displayManifestRef } from "../../../refs/display-url.ts";
 import { toPosix, writeText } from "../../../util/fs.ts";
 import { safePath } from "../../../util/redact.ts";
 import type { CommandContext, CommandOutput } from "../../types.ts";
 import { normalizeFromGit } from "../from-git.ts";
+import { displayManifestRef } from "./display-ref.ts";
 
 export function wantsSave(ctx: CommandContext): boolean {
   return Boolean(ctx.flags.extras["save"]);

@@ -51,20 +51,22 @@ describe("withSharedRemoteLookups", () => {
     expect(b.get(repo)).toBe(a.get(repo) as string);
   });
 
-  test("a call made inside another joins it, and does not end the sharing when it returns", () => {
-    const { repo } = makeRepo();
-    const [first, second, third] = [manifestOf([repo]), manifestOf([repo]), manifestOf([repo])];
+  test("a nested command sees new commits without replacing the outer command’s answer", () => {
+    const { repo, dir } = makeRepo();
+    const manifest = manifestOf([repo]);
 
     withSharedRemoteLookups(() => {
-      latestLock(first, new Map());
-      withSharedRemoteLookups(() => latestLock(second, new Map()));
-      latestLock(third, new Map());
+      const first = latestLock(manifest, new Map()).get(repo);
+      const moved = commitAll(dir, "advance the branch");
+      const nested = withSharedRemoteLookups(() => latestLock(manifest, new Map()));
+      expect(nested.get(repo)).toBe(moved);
+      expect(first).not.toBe(moved);
+      expect(latestLock(manifest, new Map()).get(repo)).toBe(first);
     });
 
-    expect(lookups).toBe(1);
-    // Once the outermost call has returned, nothing is remembered.
-    latestLock(first, new Map());
     expect(lookups).toBe(2);
+    latestLock(manifest, new Map());
+    expect(lookups).toBe(3);
   });
 
   test("two spellings of one repository are one source", () => {

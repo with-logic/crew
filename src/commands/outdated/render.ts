@@ -69,9 +69,8 @@ export function renderOutdated(input: RenderOutdatedInput, style: Styler): strin
       lines.push(
         `${style.symbol("warn")} couldn't refresh tap ${style.bold(displayField(tr.name))} ${style.dim(`(${code})`)}`,
       );
-      if (tr.error.remedy)
-        lines.push(style.dim(`  ${sanitizeLine(withRemedy(tr.error.message, tr.error))}`));
-      lines.push(style.dim("  showing what's known from the last-fetched copy"));
+      if (tr.error.remedy) lines.push(style.dim(`  ${withRemedy(tr.error.message, tr.error)}`));
+      lines.push(style.dim("  showing local data where available"));
     }
   }
   for (const r of input.tapReexpandRows) {

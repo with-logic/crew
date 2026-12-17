@@ -36,8 +36,10 @@ export function interceptTransport(
   stub: GitRunner,
   rewrite?: { from: string; to: string },
 ): GitRunner {
+  const probeDir = makeTempDir();
   const real = setGitRunner((args, options) => {
-    if (options.talksToRemote) return stub(args, options);
+    // A fetch names only "origin". Never let a missing deadline flag reach a real remote.
+    if (options.talksToRemote || args.includes("fetch")) return stub(args, options);
     if (args[1] !== "--get-url" && args[1] !== "get-url") return real(args, options);
     const env = {
       ...isolatedConfig,
@@ -50,7 +52,7 @@ export function interceptTransport(
           }
         : {}),
     };
-    return real(args, { ...options, env });
+    return real(args, { ...options, cwd: options.cwd ?? probeDir, env });
   });
   return real;
 }

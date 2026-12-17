@@ -45,12 +45,11 @@ export function renderUpdate(input: RenderUpdateInput, style: Styler): string[] 
       lines.push(
         `${style.symbol("warn")} couldn't refresh tap ${style.bold(displayField(tr.name))} ${style.dim(`(${code})`)}`,
       );
-      if (tr.error.remedy)
-        lines.push(style.dim(`  ${sanitizeLine(withRemedy(tr.error.message, tr.error))}`));
+      if (tr.error.remedy) lines.push(style.dim(`  ${withRemedy(tr.error.message, tr.error)}`));
       const retry = tr.error.remedy
         ? ""
         : `; try \`crew tap update ${displayField(tr.name)}\` later`;
-      lines.push(style.dim(`  using the last-fetched copy${retry}`));
+      lines.push(style.dim(`  using local data where available${retry}`));
     }
   }
   if (lines.length > 0) lines.push("");

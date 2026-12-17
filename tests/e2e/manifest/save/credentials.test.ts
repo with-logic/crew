@@ -16,53 +16,56 @@ afterEach(() => {
   restoreClaudeCode(redirected.originals);
 });
 
-const url = "https://:fixture-password@github.com/acme/skills.git";
-const ref = `${url}?token=fixture-query#fixture-fragment`;
-const masked = "https://***@github.com/acme/skills.git?token=***";
+const repo = "github.com/acme/skills.git";
+const https = `https://${repo}`;
 
-test.each(["--verbose", "--json"])(
-  "C-REF-28 C-RC-51 C-RC-55 install and uninstall --save hide credentials with %s",
-  (flag) => {
-    const home = makeCrewHome();
-    const project = makeProject([]);
-    const local = makeSkillRepo(["alpha"]);
-    const real = setGitRunner((args, options) =>
-      real(
-        args.map((arg) => (arg === url ? local : arg)),
-        options,
-      ),
-    );
+function serveLocally(url: string): void {
+  const local = makeSkillRepo(["alpha"]);
+  const real = setGitRunner((args, options) =>
+    real(
+      args.map((arg) => (arg === url ? local : arg)),
+      options,
+    ),
+  );
+}
 
-    const added = crew(home, project, ["install", "--save", ref, flag]);
-    expect(added.code).toBe(0);
-    expect(manifestOf(project)).toBe(`${ref}\n`);
-    const removed = crew(home, project, ["uninstall", "--save", ref, flag]);
-    expect(removed.code).toBe(0);
-    expect(manifestOf(project)).not.toContain(ref);
+for (const flag of ["--verbose", "--json"]) {
+  test.each([
+    [`https://:fixture-secret@${repo}`, `https://***@${repo}`],
+    [`https://fixture-secret@${repo}`, `https://***@${repo}`],
+    [`${https}?token=fixture-secret`, `${https}?token=***`],
+    [`${https}#access_token=fixture-secret`, https],
+    [`${repo}#access_token=fixture-secret`, repo],
+  ] as const)(
+    `C-REF-28 C-RC-51 C-RC-55 install and uninstall --save ${flag} mask %s`,
+    (ref, masked) => {
+      const home = makeCrewHome();
+      const project = makeProject([]);
+      serveLocally(ref.includes("@") ? ref : https);
 
-    for (const result of [added, removed]) {
-      expect(result.stdout + result.stderr).not.toContain("fixture-password");
-      expect(result.stdout + result.stderr).not.toContain("fixture-query");
-      expect(result.stdout + result.stderr).not.toContain("fixture-fragment");
-      expect(result.stdout).toContain(masked);
-    }
-    if (flag === "--json") {
-      expect(JSON.parse(added.stdout).saved).toEqual([masked]);
-      expect(JSON.parse(removed.stdout).unsaved).toEqual([masked]);
-    }
-  },
-);
+      const added = crew(home, project, ["install", "--save", ref, flag]);
+      expect(added.code).toBe(0);
+      expect(manifestOf(project)).toBe(`${ref}\n`);
+      const removed = crew(home, project, ["uninstall", "--save", ref, flag]);
+      expect(removed.code).toBe(0);
+      expect(manifestOf(project)).not.toContain(ref);
+
+      for (const result of [added, removed]) {
+        expect(result.stdout + result.stderr).not.toContain("fixture-secret");
+        expect(result.stdout).toContain(masked);
+      }
+      if (flag === "--json") {
+        expect(JSON.parse(added.stdout).saved).toEqual([masked]);
+        expect(JSON.parse(removed.stdout).unsaved).toEqual([masked]);
+      }
+    },
+  );
+}
 
 test.each(["https://GitHub.com:443/acme/skills.git", "@acme/skills"])(
   "C-RC-51 preserves the supplied spelling of %s in saved",
   (source) => {
-    const local = makeSkillRepo(["alpha"]);
-    const real = setGitRunner((args, options) =>
-      real(
-        args.map((arg) => (arg === "https://github.com/acme/skills.git" ? local : arg)),
-        options,
-      ),
-    );
+    serveLocally(https);
     const run = crew(makeCrewHome(), makeProject([]), ["install", "--save", source, "--json"]);
     expect(run.code).toBe(0);
     expect(JSON.parse(run.stdout).saved).toEqual([source]);

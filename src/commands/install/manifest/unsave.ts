@@ -11,9 +11,9 @@
 import { dirname } from "node:path";
 import { CrewError } from "../../../core/errors.ts";
 import { MANIFEST_FILENAME, removeManifestLines } from "../../../manifest/index.ts";
-import { displayManifestRef } from "../../../refs/display-url.ts";
 import { safePath } from "../../../util/redact.ts";
 import type { CommandContext, CommandOutput } from "../../types.ts";
+import { displayManifestRef } from "./display-ref.ts";
 import {
   installFromEditedManifest,
   manifestLineFor,

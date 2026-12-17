@@ -6,18 +6,30 @@ import { readConfig, writeConfig } from "../../src/config/load.ts";
 import { repoClonePath } from "../../src/core/repo-path.ts";
 import { runGit } from "../../src/git/exec.ts";
 import { captureStreams, makeCrewHome } from "../helpers/env.ts";
-import { makeGitRepo } from "../helpers/fixtures.ts";
-import { githubUrl, interceptTransport, useGitHubFixture } from "../helpers/github-auth.ts";
+import { makeGitRepo, makeTempDir } from "../helpers/fixtures.ts";
+import {
+  githubUrl,
+  interceptTransport,
+  missingCredentials,
+  useGitHubFixture,
+} from "../helpers/github-auth.ts";
 import { tapWithUrl } from "./verbose/helpers.ts";
 
 useGitHubFixture();
 
 function refresh(...args: string[]) {
-  const home = makeCrewHome();
+  return refreshIn(makeCrewHome(), args);
+}
+
+function configureAliases(home: string) {
   tapWithUrl(home, githubUrl);
   const config = readConfig(home);
   const alias = { ...config.taps[0]!, name: "alias", subpath: "another" };
   writeConfig({ ...config, taps: [...config.taps, alias] }, home);
+}
+
+function refreshIn(home: string, args: string[]) {
+  configureAliases(home);
   const cwd = repoClonePath(githubUrl, home);
   makeGitRepo(cwd);
   runGit(["remote", "add", "origin", githubUrl], { cwd });
@@ -46,12 +58,22 @@ test.each(["tap update", "update", "update --dry-run", "outdated"])(
   },
 );
 
+test("C-CLI-06 C-INST-27 quiet tap update reports both failed taps on stderr", () => {
+  const quiet = refresh("tap", "update", "--quiet");
+  expect(quiet.code).toBe(1);
+  expect(quiet.out).toBe("");
+  expect(quiet.err).toContain("tap creds: failed (source_unreachable)");
+  expect(quiet.err).toContain("tap alias: failed (source_unreachable)");
+  expect(quiet.err.match(/gh auth setup-git/g)).toHaveLength(2);
+});
+
 test("C-INST-27 preserves the hint on quiet named-tap errors and JSON rows", () => {
   const quiet = refresh("update", "--quiet", "creds");
   expect(quiet.code).toBe(1);
   expect(quiet.err).toContain("gh auth setup-git");
-  const json = refresh("tap", "update", "--json");
+  const json = refreshIn(makeTempDir("crew?token=fixture-secret-"), ["tap", "update", "--json"]);
   expect(json.code).toBe(1);
+  expect(json.out).not.toContain("fixture-secret");
   const rows = JSON.parse(json.out).rows;
   expect(rows[0].error.code).toBe("source_unreachable");
   expect(rows[0].error.remedy).toContain("gh auth setup-git");
@@ -71,4 +93,38 @@ test("C-INST-27 search gives recovery instructions for uncloned taps", () => {
   expect(capture.stderr()).toContain("GitHub rejected the HTTPS credentials");
   expect(capture.stderr()).toContain("gh auth setup-git");
   expect(capture.stderr()).not.toContain("back online");
+});
+
+test("C-INST-27 search shares one missing clone retry, with a warning for each tap", () => {
+  const home = makeCrewHome();
+  configureAliases(home);
+  const commands: string[] = [];
+  interceptTransport((args) => {
+    commands.push(args[0]!);
+    return { exitCode: 128, stdout: "", stderr: missingCredentials };
+  });
+  const capture = captureStreams();
+  expect(runCli(["search", "--json"], { home, streams: capture.streams })).toBe(0);
+  expect(commands).toEqual(["clone", "-c"]);
+  const warnings = JSON.parse(capture.stdout()).warnings;
+  expect(warnings).toHaveLength(2);
+  expect(warnings[0]).toContain("tap `creds`");
+  expect(warnings[1]).toContain("tap `alias`");
+  for (const warning of warnings) expect(warning).toContain("gh auth setup-git");
+});
+
+test.each([
+  [Object.assign(new Error("permission denied"), { code: "EACCES" }), "EACCES"],
+  [new Error("spawn failed"), "source_unreachable"],
+] as const)("C-TAP-26 tap refresh maps %s to %s without inventing a remedy", (error, code) => {
+  const home = makeCrewHome();
+  configureAliases(home);
+  interceptTransport(() => {
+    throw error;
+  });
+  const capture = captureStreams();
+  expect(runCli(["tap", "update", "--json"], { home, streams: capture.streams })).toBe(1);
+  const rows = JSON.parse(capture.stdout()).rows;
+  expect(rows[0].error).toEqual({ code, message: error.message });
+  expect(rows[1].error).toEqual(rows[0].error);
 });

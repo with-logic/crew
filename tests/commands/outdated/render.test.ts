@@ -31,7 +31,7 @@ test("outdated distinguishes a child validation failure from a tap refresh warni
 
   expect(lines).toEqual([
     "[warn] couldn't refresh tap catalog (source_unreachable)",
-    "  showing what's known from the last-fetched copy",
+    "  showing local data where available",
     "[warn] broken-child (from catalog) invalid_skill",
     "  description is required",
     "",

@@ -1619,7 +1619,8 @@ current directory; with none there either, it is the `usage_error` above.
   applied; what earlier ones did stands.
 - **Flags** apply to every manifest in the run, `--latest` and `--dry-run`
   included. Under `--latest`, lines naming the same repository and ref
-  share one lookup per command, including within a single manifest. All
+  share one lookup per command, including within a single manifest.
+  A separate command always gets its own lookups. All
   such lines move to the same commit. Spellings of one repository that §5.4 treats as the same are
   one source here; different refs of it are looked up separately. `--save` is the exception: it edits one manifest and installs
   that one project only.
@@ -3341,9 +3342,12 @@ The following are deliberately **not** specified. Implementations may choose fre
   CLI and SSH guidance in the human error's Next step (§13). Tap refresh
   failures carry explicit remedies as in §10.1, including repeated rows
   for the same repository. Display them with the failure in human tap
-  update, update and outdated diagnostics. Explicit URL credentials,
-  SSH and other hosts keep their existing git behavior. Search warnings
+  update, update and outdated diagnostics. With `crew tap update --quiet`,
+  report each failed tap on stderr with its code, message and any remedy.
+  Explicit URL credentials, SSH and other hosts keep their existing git behavior. Search warnings
   for uncloned taps include the authentication diagnosis and remedy.
+  During one search, taps that share a missing clone share its authentication
+  failure and each get a warning.
 - `launchctl` on macOS (present on all supported macOS hosts).
 - `systemctl` with user-service support on Linux, only for `crew autoupdate`.
 
