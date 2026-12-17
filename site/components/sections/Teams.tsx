@@ -48,9 +48,9 @@ const CARDS: readonly {
     title: "Internal stays internal.",
     body: (
       <>
-        Homecrew clones taps with whatever git credentials you already have. Your private repo stays
-        private — Homecrew never phones home, never uploads, never indexes anything outside the
-        machines you install it on.
+        Homecrew tries your git credentials first and can also use your GitHub CLI login on
+        github.com. Your private repo stays private — Homecrew never phones home, never uploads,
+        never indexes anything outside the machines you install it on.
       </>
     ),
   },

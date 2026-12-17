@@ -3319,6 +3319,24 @@ The following are deliberately **not** specified. Implementations may choose fre
   stalls. Git commands that only touch local files have no deadline.
   `CREW_GIT_TIMEOUT_SECONDS` set to a positive number of seconds replaces
   the limit; any other value leaves the default.
+
+  **GitHub authentication.** For an HTTPS remote on `github.com` at
+  the default port with no URL userinfo, Homecrew lets git use its
+  configured credentials with terminal credential prompts disabled.
+  This covers cloning, fetching and remote ref lookups, including the
+  `@owner/repo` and `gh:owner/repo` shorthands. If git reports it could
+  not prompt for missing GitHub credentials and GitHub CLI (`gh`) is on
+  PATH, retry the same operation once. Use only `gh auth git-credential`
+  as the git credential helper for HTTPS on github.com for that attempt.
+  Each git invocation has the deadline above. Never obtain a token in
+  Homecrew, change persistent git settings or change the source URL.
+
+  GitHub CLI is optional. Rejected credentials, permission errors, network
+  failures and timeouts do not trigger a retry. Preserve the final failure
+  and the existing error contract (§13). For missing or rejected GitHub
+  HTTPS credentials, identify the authentication problem and offer GitHub
+  CLI and SSH guidance in the human error's Next step (§13). Explicit
+  URL credentials, SSH and other hosts keep their existing git behavior.
 - `launchctl` on macOS (present on all supported macOS hosts).
 - `systemctl` with user-service support on Linux, only for `crew autoupdate`.
 
@@ -3475,6 +3493,7 @@ Implementations and test suites refer to criteria by ID.
 | C-INST-24 | §5.2, §9 | Human `crew install` output escapes C0, DEL, and C1 control characters as `\xNN` in every echoed filesystem path — the project directory shown for a project-scope install and each per-agent install path, for both fresh and already-installed skills — so a crafted directory name cannot forge or reposition terminal output. `--json` values are unchanged. |
 | C-INST-25 | §5.2, §9 step 11 | `crew install --quiet` that exits non-zero reports on stderr each skill that failed validation (its path, error code, and message) and each agent a skill could not be installed into (skill, agent, error code, and message), and prints no human output on stdout (`--quiet --json` still prints its JSON). A quiet install in which nothing failed adds no such line, and without `--quiet` stderr carries none. |
 | C-INST-26 | §17.1, §13 | A `git` command that talks to a remote (clone, fetch, or asking a remote about a ref) and is still running at the deadline (600 seconds, or `CREW_GIT_TIMEOUT_SECONDS` seconds when that is a positive number) is stopped. `crew install` of a git source whose clone stalls past the deadline fails with `source_unreachable`, exit 5, with a message saying git did not finish within the limit, and installs nothing. |
+| C-INST-27 | §17.1, §13 | A GitHub HTTPS clone, fetch or remote lookup first uses git without terminal credential prompts. Only missing credentials with `gh` available trigger one helper-isolated retry. Source identity stays fixed. Unresolved authentication gets GitHub CLI and SSH guidance. Explicit credentials, SSH, other hosts and unrelated failures get no fallback. |
 
 #### C-NS: Namespaces (§8.3, §9 step 5)
 

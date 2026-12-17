@@ -36,8 +36,8 @@ export const GENERAL = [
             work the next time something updates.
           </li>
           <li>
-            <strong>Private-first.</strong> Homecrew clones taps with whatever git credentials are
-            on the machine — SSH, GitHub tokens, Enterprise hosts. No hosted middleman.
+            <strong>Private-first.</strong> Homecrew can use your git credentials or your GitHub CLI
+            login for private repos on github.com. No hosted middleman.
           </li>
         </ul>
       </>
@@ -66,10 +66,14 @@ export const GENERAL = [
     a: (
       <>
         <p>
-          Same as any private git repo you clone. Add it as a tap:{" "}
-          <code>crew tap add git@github.com:acme/skills.git</code>. Homecrew uses whatever
-          credentials your git already has — SSH keys, personal access tokens, GitHub Enterprise
-          hosts. Nothing gets uploaded anywhere; there's no intermediary registry.
+          <code>crew install @acme/skills</code> uses HTTPS. Homecrew tries your git credentials
+          first. If git needs a username or password on github.com, Homecrew skips the terminal
+          prompt and retries once with your GitHub CLI login if <code>gh</code> is installed. Your
+          git settings stay the same.
+        </p>
+        <p>
+          If you use SSH, pass <code>crew install git@github.com:acme/skills.git</code>. Other
+          hosts, including GitHub Enterprise Server, use your usual git setup.
         </p>
         <p>
           Every <code>main</code>-merge automatically becomes installable team-wide. Pair it with{" "}

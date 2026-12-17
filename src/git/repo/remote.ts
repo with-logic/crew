@@ -3,9 +3,8 @@
  * (§9.3). This is a lookup only: it changes nothing locally or remotely.
  */
 
-import { CrewError } from "../../core/errors.ts";
-import { displayText, displayUrl } from "../../refs/display-url.ts";
-import { GitProcessError, runGit } from "../exec.ts";
+import { displayUrl } from "../../refs/display-url.ts";
+import { runRemote } from "./operation.ts";
 
 /**
  * The commit that the branch or tag `branchOrTag` names on the remote at
@@ -39,19 +38,10 @@ export function remoteCommitOf(url: string, branchOrTag: string | null): string 
 
 /** The remote's `sha` for each of `names` it lists. */
 function listRemote(url: string, names: readonly string[]): Map<string, string> {
-  let stdout: string;
-  try {
-    stdout = runGit(["ls-remote", "--", url, ...names], { talksToRemote: true }).stdout;
-  } catch (err) {
-    // Anything else, such as git failing to start, is not about the remote.
-    if (!(err instanceof GitProcessError)) throw err;
-    const ge = err;
-    throw new CrewError(
-      "source_unreachable",
-      `couldn't reach \`${displayUrl(url)}\` — ${displayText(ge.result.stderr.trim())}`,
-      { url },
-    );
-  }
+  const { stdout } = runRemote(["ls-remote", "--", url, ...names], {
+    url,
+    failure: `couldn't reach \`${displayUrl(url)}\``,
+  });
   // `names` are patterns to git, which may list more than was asked for;
   // only an exact name is taken.
   const commits = new Map<string, string>();
