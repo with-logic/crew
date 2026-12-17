@@ -98,7 +98,7 @@ export function fetchRefs(dest: string): void {
     cwd: dest,
     throwOnError: false,
   });
-  // Follow moved tags and forget deleted tags (§10.1 step 3b).
+  // --force accepts moved tags. --prune-tags includes deleted tags in --prune (§10.1 step 3b).
   runRemote(["fetch", "--tags", "--force", "--prune", "--prune-tags", "origin"], {
     url: origin.stdout.split("\n", 1)[0]!,
     cwd: dest,

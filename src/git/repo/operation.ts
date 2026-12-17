@@ -24,21 +24,25 @@ const REJECTED =
   /(?:^|\n)fatal: Authentication failed for 'https:\/\/(?:[^/'\n]*@)?github\.com(?::443)?\/[^'\n]*'$/i;
 
 /** A ref lookup and clone can share Git's URL expansion within a synchronous command. */
-let routes: Map<string, string | null> | undefined;
+let githubUrlCache: Map<string, string | null> | undefined;
 
 /** Nested CLI invocations get their own URL rewrites and restore the caller's cache. */
-export function withGitHubRoutes<T>(work: () => T): T {
-  const outer = routes;
-  routes = new Map();
+export function withGitHubUrlCache<T>(work: () => T): T {
+  const outer = githubUrlCache;
+  githubUrlCache = new Map();
   try {
     return work();
   } finally {
-    routes = outer;
+    githubUrlCache = outer;
   }
 }
 
 /** Identify authentication failures so discovery can share them and retain guidance on a miss. */
-export class GitHubAuthError extends CrewError {}
+export class GitHubAuthError extends CrewError {
+  constructor(message: string, details: Record<string, unknown>, remedy: string) {
+    super("source_unreachable", message, details, remedy);
+  }
+}
 
 /** Share only authentication failures, after callers have checked local availability. */
 export function shareAuthFailure(
@@ -91,7 +95,7 @@ function authRemedy(url: string, explicitCredentials: boolean): string {
 function githubHttpsUrl(op: Operation): string | null {
   if (!/^https:\/\//i.test(op.url)) return null;
   // Fetch uses a clone-specific origin and config. Resolve it in that clone every time.
-  const cache = op.cwd === undefined ? routes : undefined;
+  const cache = op.cwd === undefined ? githubUrlCache : undefined;
   const cached = cache?.get(op.url);
   if (cached !== undefined) return cached;
   const effective =
@@ -138,11 +142,13 @@ export function runRemote(args: readonly string[], op: Operation): GitResult {
     authFailure = "Git has no HTTPS credentials for github.com";
   if (githubUrl && REJECTED.test(stderr))
     authFailure = "GitHub rejected the HTTPS credentials for github.com";
-  const Failure = authFailure ? GitHubAuthError : CrewError;
-  throw new Failure(
-    "source_unreachable",
-    `${op.failure} — ${authFailure ?? displayText(stderr)}`,
-    op.cwd === undefined ? { url: op.url } : { dest: op.cwd },
-    authFailure && githubUrl ? authRemedy(githubUrl, !eligible) : undefined,
-  );
+  const details = op.cwd === undefined ? { url: op.url } : { dest: op.cwd };
+  if (authFailure && githubUrl) {
+    throw new GitHubAuthError(
+      `${op.failure} — ${authFailure}`,
+      details,
+      authRemedy(githubUrl, !eligible),
+    );
+  }
+  throw new CrewError("source_unreachable", `${op.failure} — ${displayText(stderr)}`, details);
 }

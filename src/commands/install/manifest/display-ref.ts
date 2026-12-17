@@ -3,6 +3,7 @@
 import { displayText, displayUrl } from "../../../refs/display-url.ts";
 import { sanitizeLine } from "../../../util/redact.ts";
 
+/** Hide remote fragments and credentials for display only. Store the original manifest line. */
 export function displayManifestRef(ref: string): string {
   if (ref.startsWith("./")) return sanitizeLine(ref);
   // Shorthands and pasted links can both carry tokens in the fragment.

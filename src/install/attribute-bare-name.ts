@@ -17,7 +17,7 @@ import type { GitHubAuthError } from "../git/repo/operation.ts";
 import type { GitDiscoveryState } from "../sources/discovery.ts";
 import type { RejectedReferenceSkill } from "./resolve-ref/diagnostics.ts";
 import { safeIndex } from "./resolve-ref/tap-index-lookup.ts";
-import type { TapRoots } from "./resolve-ref/types.ts";
+import type { TapRootResolution } from "./resolve-ref/types.ts";
 import type { SkillLocation } from "./tap-index.ts";
 
 /** One concrete interpretation of a bare name. */
@@ -46,7 +46,7 @@ export function scanNameCandidates(
   name: string,
   config: Config,
   home: string,
-  roots: TapRoots = {},
+  roots: TapRootResolution = {},
   discovery?: GitDiscoveryState,
 ): {
   readonly candidates: readonly NameCandidate[];

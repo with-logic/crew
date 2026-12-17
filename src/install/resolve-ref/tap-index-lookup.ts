@@ -1,7 +1,7 @@
 /**
  * Tap-index access for reference resolution (§8.3).
  *
- * Every lookup here honours `TapRoots`: when a reference carried an
+ * Every lookup here honours `TapRootResolution`: when a reference carried an
  * `@<ref>`, its commit was exported first and the root of that export
  * is what gets indexed, so resolution sees the requested commit rather
  * than the shared clone's checked-out revision (§9 step 3).
@@ -13,7 +13,7 @@ import type { GitDiscoveryState } from "../../sources/discovery.ts";
 import { sourceRelativePath } from "../../sources/path.ts";
 import { indexTap, type TapIndex, tapRoot } from "../tap-index.ts";
 import type { RejectedReferenceSkill } from "./diagnostics.ts";
-import type { NonTapNameCandidate, TapRoots } from "./types.ts";
+import type { NonTapNameCandidate, TapRootResolution } from "./types.ts";
 
 /** Reference-only namespace context, derived from the same indexed root (§8.3, §9). */
 interface ReferenceTapIndex extends TapIndex {
@@ -24,7 +24,7 @@ interface ReferenceTapIndex extends TapIndex {
 export function indexTapAt(
   tap: TapConfig,
   home: string,
-  roots: TapRoots,
+  roots: TapRootResolution,
   discovery?: GitDiscoveryState,
 ): ReferenceTapIndex {
   const root = roots.paths?.[tap.name] ?? tapRoot(tap, home, discovery);
@@ -46,7 +46,7 @@ export function indexTapAt(
 export function safeIndex(
   tap: TapConfig,
   home: string,
-  roots: TapRoots,
+  roots: TapRootResolution,
   discovery?: GitDiscoveryState,
 ): { index: ReferenceTapIndex | null; failure?: GitHubAuthError } {
   try {

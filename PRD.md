@@ -1213,9 +1213,10 @@ because tap names cannot start with `@`.
 
 **Two-segment misses.** A tap-source argument of the form `foo/bar`
 that names neither a configured tap nor a namespace (§8.3) is
-`invalid_ref`. Because that shape is also how people write a GitHub
-repository, the human-mode error MUST suggest the `@foo/bar` form. If
-the known-tap registry (§16.2.1) contains a tap whose URL is
+`invalid_ref`. After a complete search, the human-mode error MUST
+suggest the `@foo/bar` form for a GitHub repository. If authentication
+prevented a complete search, explain how to restore access instead (§17.1).
+If the known-tap registry (§16.2.1) contains a tap whose URL is
 `https://github.com/foo/bar` (with or without `.git`), the error also
 names that tap and gives its `crew tap add` command, per §9 step 2.
 `crew tap add foo/bar` gives the same `@foo/bar` suggestion (§16.3).
@@ -3365,12 +3366,12 @@ The following are deliberately **not** specified. Implementations may choose fre
   share its authentication failure. If a clone exists, first check for
   the requested revision locally and share a failed authentication for
   that clone and revision during discovery. Search still warns for each affected tap.
-  When authentication prevents reading a
-  named tap in `<tap>/<skill>`, still try the namespace match (§8.3).
-  On a final miss, keep `invalid_ref` and explain how to restore access.
-  The same applies to a bare-name miss when a configured tap could
-  not be searched because authentication failed. Requested revisions follow
-  the same rule, while a missing revision keeps its original error.
+  When authentication prevents reading a configured tap, still try
+  the other taps and namespaces (§8.3). On a final bare-name or
+  two-segment miss, keep `invalid_ref`, name the taps that could not
+  be searched and explain how to restore access. Requested revisions
+  follow the same rule, while a missing revision in the named tap
+  keeps its original error.
 - `launchctl` on macOS (present on all supported macOS hosts).
 - `systemctl` with user-service support on Linux, only for `crew autoupdate`.
 
@@ -3532,7 +3533,7 @@ Implementations and test suites refer to criteria by ID.
 | C-INST-29 | §17.1, §13 | Missing and rejected GitHub HTTPS credentials have distinct diagnostics with GitHub CLI and SSH guidance, including rejected explicit credentials. Keep the final failure and redact secrets. |
 | C-INST-30 | §9.2, §17.1 | Under `--latest`, lines naming the same repository and ref share the lookup and any retry within one command. |
 | C-INST-31 | §16.3, §16.6, §17.1 | Tap refresh failures and search warnings retain authentication guidance for each affected tap. |
-| C-INST-32 | §8.3, §17.1 | Scans during a single search or bare-name install share authentication failures for a missing clone or a fetch of the same missing revision. An inaccessible tap does not hide a healthy match, and a final miss reports the access problem. |
+| C-INST-32 | §8.3, §17.1 | Scans during a single search or bare-name install share authentication failures for a missing clone or a fetch of the same missing revision. An inaccessible tap does not hide a healthy match, and a final bare-name or two-segment miss reports the access problem. |
 
 #### C-NS: Namespaces (§8.3, §9 step 5)
 

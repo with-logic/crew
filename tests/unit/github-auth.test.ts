@@ -173,25 +173,27 @@ test.each([
   expect(calls).toEqual(["clone", "ls-remote", "fetch"]);
 });
 
-test("C-INST-28 a GitHub HTTPS alias retries clone, lookup and fetch", () => {
-  const alias = "https://mirror.example/skills.git";
+test.each([
+  ["https://mirror.example/skills.git", missing],
+  ["https://github.com:443/acme/skills.git", missing.replace("github.com", "github.com:443")],
+] as const)("C-INST-28 %s retries clone, lookup and fetch", (source, stderr) => {
   const cwd = makeTempDir();
   makeGitRepo(cwd);
-  runGit(["remote", "add", "origin", alias], { cwd });
+  runGit(["remote", "add", "origin", source], { cwd });
   const calls: string[] = [];
   interceptTransport(
     (args, options) => {
       expect(options.env?.["GIT_TERMINAL_PROMPT"]).toBe("0");
-      expect(args).toContain(args.includes("fetch") ? "origin" : alias);
+      expect(args).toContain(args.includes("fetch") ? "origin" : source);
       calls.push(args[0]!);
-      return { exitCode: 128, stdout: "", stderr: missing };
+      return { exitCode: 128, stdout: "", stderr };
     },
     { from: "https://mirror.example/", to: "https://github.com/acme/" },
   );
-  const clone = failureOf(() => cloneRepo(alias, bin()));
+  const clone = failureOf(() => cloneRepo(source, bin()));
   expect(clone).toMatchObject(unreachable);
   expect(clone.remedy).toContain("git@github.com:acme/skills.git");
-  expect(failureOf(() => remoteCommitOf(alias, null))).toMatchObject(unreachable);
+  expect(failureOf(() => remoteCommitOf(source, null))).toMatchObject(unreachable);
   expect(failureOf(() => fetchRefs(cwd))).toMatchObject(unreachable);
   expect(calls).toEqual(["clone", "-c", "ls-remote", "-c", "fetch", "-c"]);
 });

@@ -15,7 +15,7 @@ import type { Config, SkillMetadata, TapConfig, TapSource } from "../../core/typ
 import {
   type NonTapNameCandidate,
   resolveTapRef,
-  type TapRoots,
+  type TapRootResolution,
 } from "../../install/resolve-ref/index.ts";
 import { withResolutionRoots } from "../../install/resolve-ref/roots.ts";
 import { loadSkillMetadata } from "../../skill/load.ts";
@@ -70,7 +70,7 @@ function narrowAtRoots(
   source: TapSource,
   config: Config,
   home: string,
-  roots: TapRoots,
+  roots: TapRootResolution,
   discovery?: GitDiscoveryState,
 ): TapPreview {
   const candidate = resolveTapRef(source, config, home, "non-tap", roots, discovery);

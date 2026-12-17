@@ -8,13 +8,13 @@ import { withTapsAtRef } from "../../sources/acquire/at-ref.ts";
 import { type AcquiredTap, withAcquiredTap } from "../../sources/acquire/index.ts";
 import { discoverySources } from "../../sources/acquire/revision.ts";
 import type { GitDiscoveryState } from "../../sources/discovery.ts";
-import type { TapRoots } from "./types.ts";
+import type { TapRootResolution } from "./types.ts";
 
 export function withResolutionRoots<T>(
   source: Pick<TapSource, "tap" | "namespace" | "ref">,
   config: Config,
   home: string,
-  fn: (atRef: Config, roots: TapRoots, acquired: AcquiredTap | null) => T,
+  fn: (atRef: Config, roots: TapRootResolution, acquired: AcquiredTap | null) => T,
   discovery?: GitDiscoveryState,
 ): T {
   const ref = source.ref;
@@ -34,12 +34,12 @@ export function withResolutionRoots<T>(
     config.taps,
     ref,
     home,
-    (roots, unavailable) => {
+    (roots, acquisitionFailures) => {
       const atRef = {
         ...config,
         taps: config.taps.filter((tap) => tap.kind === "path" || roots[tap.name] !== undefined),
       };
-      return fn(atRef, { paths: roots, unavailable }, null);
+      return fn(atRef, { paths: roots, acquisitionFailures }, null);
     },
     discovery,
   );

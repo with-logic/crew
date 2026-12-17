@@ -20,14 +20,14 @@ import type { GitDiscoveryState } from "../../sources/discovery.ts";
 import { type RejectedReferenceSkill, withRejectedManifests } from "./diagnostics.ts";
 import { ambiguityError, twoSegmentMissError } from "./errors.ts";
 import { indexTapAt, lookupInIndex, safeIndex } from "./tap-index-lookup.ts";
-import type { NonTapNameCandidate, TapRoots } from "./types.ts";
+import type { NonTapNameCandidate, TapRootResolution } from "./types.ts";
 
 /** `<tap>/<namespace>/<skill>` — unambiguous, so it matches or throws. */
 export function resolveThreeSegment(
   source: TapSource,
   config: Config,
   home: string,
-  roots: TapRoots,
+  roots: TapRootResolution,
   discovery?: GitDiscoveryState,
 ): NonTapNameCandidate {
   const tap = config.taps.find((t) => t.name === source.tap);
@@ -64,13 +64,15 @@ export function resolveTwoSegment(
   source: TapSource,
   config: Config,
   home: string,
-  roots: TapRoots,
+  roots: TapRootResolution,
   discovery?: GitDiscoveryState,
 ): NonTapNameCandidate {
   const first = source.tap!;
   const second = source.name;
   const tap = config.taps.find((t) => t.name === first);
   const named = tap ? safeIndex(tap, home, roots, discovery) : null;
+  const failures = new Map(roots.acquisitionFailures);
+  if (named?.failure) failures.set(first, named.failure);
   const tapIndex = named?.index;
   const asTapSkill = tap && tapIndex ? lookupInIndex(tap, tapIndex, second) : null;
   const rejected: RejectedReferenceSkill[] = [];
@@ -83,7 +85,8 @@ export function resolveTwoSegment(
   const nsCandidates: NonTapNameCandidate[] = [];
   for (const t of config.taps) {
     if (t === tap) continue;
-    const { index: idx } = safeIndex(t, home, roots, discovery);
+    const { index: idx, failure } = safeIndex(t, home, roots, discovery);
+    if (failure) failures.set(t.name, failure);
     if (!idx) continue;
     for (const skill of idx.skipped) {
       if (skill.namespace === first) rejected.push({ ...skill, tap: t.name });
@@ -109,7 +112,7 @@ export function resolveTwoSegment(
     );
   }
   // A missing revision in the named tap still wins when no namespace matched.
-  const failure = roots.unavailable?.get(first) ?? named?.failure;
-  if (failure !== undefined && !(failure instanceof GitHubAuthError)) throw failure;
-  throw withRejectedManifests(twoSegmentMissError(first, second, source.ref, failure), rejected);
+  const namedFailure = failures.get(first);
+  if (namedFailure !== undefined && !(namedFailure instanceof GitHubAuthError)) throw namedFailure;
+  throw withRejectedManifests(twoSegmentMissError(first, second, source.ref, failures), rejected);
 }

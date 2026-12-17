@@ -76,8 +76,8 @@ test("C-INST-32 a bare-name miss reports the inaccessible private tap", () => {
 });
 
 for (const command of ["install", "info"]) {
-  test.each(["demo@v1", "creds/demo@v1"])(
-    `C-INST-32 ${command} %s keeps private-tap guidance at a requested revision`,
+  test.each(["demo@v1", "creds/demo@v1", "tools/demo", "tools/demo@v1"])(
+    `C-INST-32 ${command} %s keeps private-tap guidance on a final miss`,
     (source) => {
       const home = makeCrewHome();
       tapWithUrl(home, githubUrl);
@@ -90,7 +90,10 @@ for (const command of ["install", "info"]) {
       expect(attempts).toEqual(["clone", "-c"]);
       expect(code).toBe(4);
       expect(capture.stderr()).toContain("invalid_ref");
+      expect(capture.stderr()).toContain(source);
+      expect(capture.stderr()).not.toContain(`@${source}`);
       expect(capture.stderr()).toContain("creds");
+      expect(capture.stderr()).toContain("another");
       expect(capture.stderr()).toContain("gh auth setup-git");
     },
   );

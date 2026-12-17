@@ -28,9 +28,14 @@ import { scanNameCandidates } from "../attribute-bare-name.ts";
 import { withRejectedManifests, withTapAuthFailures } from "./diagnostics.ts";
 import { ambiguityError, flagFor } from "./errors.ts";
 import { resolveThreeSegment, resolveTwoSegment } from "./qualified.ts";
-import type { KindHint, NonTapNameCandidate, TapRoots } from "./types.ts";
+import type { KindHint, NonTapNameCandidate, TapRootResolution } from "./types.ts";
 
-export type { KindHint, NonTapNameCandidate, SpecificKindHint, TapRoots } from "./types.ts";
+export type {
+  KindHint,
+  NonTapNameCandidate,
+  SpecificKindHint,
+  TapRootResolution,
+} from "./types.ts";
 
 /**
  * Resolve a `TapSource` to the single candidate it refers to. See the
@@ -41,7 +46,7 @@ export function resolveTapRef(
   config: Config,
   home: string,
   kindHint: "non-tap",
-  roots?: TapRoots,
+  roots?: TapRootResolution,
   discovery?: GitDiscoveryState,
 ): NonTapNameCandidate;
 export function resolveTapRef(
@@ -49,7 +54,7 @@ export function resolveTapRef(
   config: Config,
   home: string,
   kindHint?: KindHint,
-  roots?: TapRoots,
+  roots?: TapRootResolution,
   discovery?: GitDiscoveryState,
 ): NameCandidate;
 export function resolveTapRef(
@@ -57,7 +62,7 @@ export function resolveTapRef(
   config: Config,
   home: string,
   kindHint: KindHint = null,
-  roots: TapRoots = {},
+  roots: TapRootResolution = {},
   discovery?: GitDiscoveryState,
 ): NameCandidate {
   // 3-segment: <tap>/<namespace>/<skill> — always unambiguous.
@@ -79,7 +84,7 @@ function resolveBare(
   config: Config,
   home: string,
   kindHint: KindHint,
-  roots: TapRoots,
+  roots: TapRootResolution,
   discovery?: GitDiscoveryState,
 ): NameCandidate {
   const { name, ref } = source;
@@ -101,7 +106,7 @@ function resolveBare(
     const reason =
       kindHint === "tap"
         ? error
-        : withTapAuthFailures(error, label, roots.unavailable ?? tapAuthFailures);
+        : withTapAuthFailures(error, label, roots.acquisitionFailures ?? tapAuthFailures);
     return withRejectedManifests(reason, scopedRejections);
   }
 
