@@ -33,7 +33,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: with-logic/pipeline
-          ref: bcbee011e0b8b645122e794ddcf3ef415b33ddfa
+          ref: 282268817c1bad3cf55e94c106d32e3ed3d52e11
           token: ${{ steps.source.outputs.token }}
           path: .pipeline
           persist-credentials: false
