@@ -90,7 +90,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: with-logic/pipeline
-          ref: main
+          ref: bcbee011e0b8b645122e794ddcf3ef415b33ddfa
           token: ${{ steps.source.outputs.token }}
           path: .pipeline
           persist-credentials: false
@@ -125,7 +125,8 @@ jobs:
           skills-app-client-id: ${{ vars.PIPELINE_SOURCE_APP_CLIENT_ID }}
           skills-app-private-key: ${{ secrets.PIPELINE_SOURCE_APP_PRIVATE_KEY }}
           github-token: ${{ github.token }}
-          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          gateway-api-key: ${{ secrets.LLM_GATEWAY_API_KEY }}
+          gateway-base-url: ${{ vars.LLM_GATEWAY_BASE_URL }}
           pr-number: ${{ needs.authorize.outputs.pr-number }}
           comment-id: ${{ github.event_name == 'issue_comment' && github.event.comment.id || '' }}
           node-version: ${{ vars.REVIEW_NODE_VERSION || '26' }}
